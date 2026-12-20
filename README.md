@@ -3,7 +3,12 @@
 Een web-app die met de camera van je telefoon (of een opgenomen video) de **balsnelheid** van je tafeltennisslagen meet in km/u.
 Werkt in de browser, zonder installatie. Je kunt hem ook als app op je beginscherm zetten (PWA).
 
+**Live:** https://djangostoutenburg.github.io/Tabletennis/ (zodra GitHub Pages aan staat, zie *Online zetten*)
+
 ## Hoe gebruik je het?
+
+Geen tafel bij de hand? Tik op **Demo**: een gesimuleerde bal laat zien hoe de meting werkt.
+
 
 1. **Camera neerzetten** – zet je telefoon op een statief **aan de zijkant van de tafel**, ter hoogte van het net, zodat je de hele tafel in beeld hebt. Liggend (landscape) werkt het best.
 2. **Camera starten** of **Video openen** (bijv. een slow-motion opname).
@@ -38,7 +43,11 @@ python3 -m http.server 8000
 # open http://localhost:8000
 ```
 
-Op je telefoon: zet de map op **GitHub Pages** (Settings → Pages → branch kiezen) en open de https-link.
+## Online zetten (GitHub Pages)
+
+1. Ga op GitHub naar **Settings → Pages**.
+2. Kies bij *Source* **Deploy from a branch**, branch `claude/intelligent-meitner-y0ghrm` (of `main`), map `/ (root)`, en klik **Save**.
+3. Na ±1 minuut staat de app op https://djangostoutenburg.github.io/Tabletennis/. Open die link op je telefoon; via *Delen → Zet op beginscherm* installeer je hem als app.
 
 ## Tests
 

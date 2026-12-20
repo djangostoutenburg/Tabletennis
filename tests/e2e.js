@@ -35,6 +35,7 @@ const server = http.createServer((req, res) => {
   await page.mouse.click(ox + 140 * s, oy + 430 * s);
   await page.mouse.click(ox + 1140 * s, oy + 430 * s);
 
+  await page.evaluate(() => { document.getElementById('settingsPanel').open = true; });
   await page.selectOption('#setPlayback', '0.25'); // langzaam afspelen zodat elk frame verwerkt wordt
   await page.click('#btnMeasure');
   await page.waitForFunction(() => document.querySelector('video').ended, null, { timeout: 60000 });

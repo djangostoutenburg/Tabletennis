@@ -3,59 +3,114 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f172a">
-  <title>TT Speed – tafeltennis snelheidsmeter</title>
+  <title>TT Speed</title>
+  <meta name="claude:search" content="TT Speed is een tafeltennis snelheidsmeter die de balsnelheid in km/u meet met de camera of een opgenomen video. Je kalibreert op de tafellengte, drukt op meten en ziet per slag de piek, je hoogste en gemiddelde snelheid. Donkere sportapp met een snelheidsmeter-ring, tafelblauw en een oranje bal, met een ingebouwde demo.">
+  <meta name="theme-color" content="#101216">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <header class="topbar">
-    <h1>🏓 TT Speed</h1>
-    <span id="status" class="status">Camera uit</span>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <symbol id="i-cam" viewBox="0 0 24 24"><path d="M4 7h3l2-2.5h6L17 7h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.6"/></symbol>
+    <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16M17 4v16M3 9h4M3 15h4M17 9h4M17 15h4"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="m3 16 13-13 5 5L8 21Z"/><path d="m7 12 2 2M10 9l2 2M13 6l2 2"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path d="M7 4.5v15l12-7.5Z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 4.5h3.5v15H7zM13.5 4.5H17v15h-3.5z"/></symbol>
+    <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4.5h4.5"/></symbol>
+    <symbol id="i-demo" viewBox="0 0 24 24"><circle cx="17" cy="7" r="3"/><path d="M3 18c4-9 8-11 11-10"/><path d="M2 20h20"/></symbol>
+    <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
+  </svg>
+
+  <header class="bar">
+    <div class="brand">
+      <svg viewBox="0 0 40 40" class="logo" aria-hidden="true">
+        <ellipse cx="17" cy="18" rx="11" ry="12" transform="rotate(-35 17 18)" fill="#2253d6"/>
+        <rect x="22" y="25" width="5" height="12" rx="2.5" transform="rotate(-35 24.5 31)" fill="#e8ecf5"/>
+        <circle cx="32" cy="8" r="4.5" fill="#ff5a1f"/>
+      </svg>
+      <span>TT Speed</span>
+    </div>
+    <span id="status" class="pill">Geen bron</span>
   </header>
 
   <main>
-    <section class="stage" id="stage">
-      <video id="video" playsinline muted></video>
-      <canvas id="overlay"></canvas>
-      <div class="hud">
-        <div class="hud-speed"><span id="hudSpeed">–</span><small>km/u</small></div>
-        <div class="hud-label" id="hudLabel">Start de camera</div>
+    <section class="hero">
+      <div class="stage" id="stage">
+        <video id="video" playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="hint hidden" id="calibHint"></div>
+        <div class="intro" id="placeholder">
+          <svg viewBox="0 0 360 150" class="scene" aria-hidden="true">
+            <defs><linearGradient id="g-top" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="#3a6cf0"/><stop offset="1" stop-color="#1b45b8"/></linearGradient></defs>
+            <ellipse cx="180" cy="138" rx="150" ry="6" fill="#000" opacity=".35"/>
+            <rect x="40" y="88" width="200" height="9" rx="2" fill="url(#g-top)"/>
+            <rect x="40" y="88" width="200" height="2" fill="#fff" opacity=".85"/>
+            <rect x="139" y="70" width="2" height="18" fill="#e8ecf5"/>
+            <rect x="52" y="97" width="5" height="40" fill="#3a3f4a"/><rect x="223" y="97" width="5" height="40" fill="#3a3f4a"/>
+            <path d="M60 62 Q110 20 170 58" fill="none" stroke="#ff5a1f" stroke-width="2" stroke-dasharray="3 5" opacity=".8"/>
+            <circle cx="172" cy="60" r="5" fill="#ff5a1f"/>
+            <path d="M300 92v44M300 136l-14 4M300 136l14 4" stroke="#8d96a8" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+            <rect x="285" y="62" width="30" height="34" rx="5" fill="#181b21" stroke="#e8ecf5" stroke-width="2"/>
+            <circle cx="300" cy="72" r="4" fill="#2253d6"/>
+            <path d="M282 76 L240 60 M282 82 L240 110" stroke="#e8ecf5" stroke-width="1" stroke-dasharray="2 4" opacity=".6"/>
+          </svg>
+          <ol class="steps">
+            <li><b>Zijkant</b>Telefoon op statief naast de tafel, liggend.</li>
+            <li><b>Kalibreer</b>Tik op beide tafeluiteinden (274 cm).</li>
+            <li><b>Speel</b>Druk op meten en sla hard.</li>
+          </ol>
+        </div>
       </div>
-      <div class="calib-hint hidden" id="calibHint">
-        Tik op <b>punt 1</b> van je referentie (bijv. linker tafelrand)
-      </div>
-      <div class="placeholder" id="placeholder">
-        <p>Zet je telefoon <b>aan de zijkant</b> van de tafel, zodat je de hele tafel ziet.</p>
-        <p>Start daarna de camera of open een video.</p>
-      </div>
+
+      <aside class="meter">
+        <div class="gauge">
+          <svg viewBox="0 0 200 200" aria-hidden="true">
+            <path class="track" d="M40.6 159.4 A84 84 0 1 1 159.4 159.4" pathLength="100"/>
+            <path class="fill" id="gaugeFill" d="M40.6 159.4 A84 84 0 1 1 159.4 159.4" pathLength="100" stroke-dasharray="0 100"/>
+            <path class="peak" id="gaugePeak" d="M40.6 159.4 A84 84 0 1 1 159.4 159.4" pathLength="100" stroke-dasharray="0 100"/>
+          </svg>
+          <div class="readout">
+            <b id="hudSpeed">0</b>
+            <span>km/u</span>
+          </div>
+        </div>
+        <p class="label" id="hudLabel">Kies een bron om te beginnen</p>
+        <div class="kpis">
+          <div><span>Hoogste</span><b id="statMax">–</b></div>
+          <div><span>Gemiddeld</span><b id="statAvg">–</b></div>
+          <div><span>Slagen</span><b id="statShots">0</b></div>
+        </div>
+      </aside>
     </section>
 
-    <section class="controls">
-      <button id="btnCamera" class="primary">📷 Camera starten</button>
-      <label class="button" for="fileInput">🎞️ Video openen</label>
+    <nav class="dock" aria-label="Bediening">
+      <button id="btnCamera"><svg><use href="#i-cam"/></svg><span>Camera</span></button>
+      <label class="btn" for="fileInput" tabindex="0" id="btnFile"><svg><use href="#i-film"/></svg><span>Video</span></label>
       <input type="file" id="fileInput" accept="video/*" hidden>
-      <button id="btnCalibrate" disabled>📏 Kalibreren</button>
-      <button id="btnMeasure" class="accent" disabled>▶️ Meten</button>
-      <button id="btnReset">↺ Reset</button>
+      <button id="btnDemo"><svg><use href="#i-demo"/></svg><span>Demo</span></button>
+      <button id="btnCalibrate" disabled><svg><use href="#i-ruler"/></svg><span>Kalibreer</span></button>
+      <button id="btnMeasure" class="go" disabled><svg><use href="#i-play" id="measureIcon"/></svg><span id="measureText">Meten</span></button>
+      <button id="btnReset" class="ghost" aria-label="Reset"><svg><use href="#i-reset"/></svg><span>Reset</span></button>
+    </nav>
+
+    <section class="lists">
+      <div class="panel">
+        <h2>Slagen deze sessie</h2>
+        <ol id="shotList" class="bars"></ol>
+      </div>
+      <div class="panel">
+        <h2>Eerdere sessies</h2>
+        <ol id="sessionList" class="bars"></ol>
+      </div>
     </section>
 
-    <section class="stats">
-      <div class="card"><span class="label">Huidig</span><span class="value" id="statCurrent">–</span></div>
-      <div class="card"><span class="label">Hoogste</span><span class="value" id="statMax">–</span></div>
-      <div class="card"><span class="label">Gemiddeld</span><span class="value" id="statAvg">–</span></div>
-      <div class="card"><span class="label">Slagen</span><span class="value" id="statShots">0</span></div>
-    </section>
-
-    <section class="panel">
-      <h2>Laatste slagen</h2>
-      <ol id="shotList" class="shot-list"><li class="empty">Nog geen slagen gemeten</li></ol>
-    </section>
-
-    <section class="panel">
-      <h2>Instellingen</h2>
-      <div class="settings">
+    <details class="panel settings" id="settingsPanel">
+      <summary><svg><use href="#i-gear"/></svg>Instellingen <small id="calibInfo">Niet gekalibreerd</small></summary>
+      <div class="grid">
         <label>Balkleur
           <select id="setColor">
             <option value="orange">Oranje</option>
@@ -63,33 +118,30 @@
           </select>
         </label>
         <label>Referentieafstand (cm)
-          <input type="number" id="setDistance" value="274" min="1" step="0.5">
-          <small>Tafellengte = 274 cm, breedte = 152,5 cm</small>
+          <input type="number" id="setDistance" value="274" min="1" step="0.5" inputmode="decimal">
+          <small>Tafellengte 274 · breedte 152,5</small>
         </label>
         <label>Gevoeligheid
           <input type="range" id="setSensitivity" min="1" max="10" value="5">
+          <small>Lager bij veel valse detecties</small>
         </label>
-        <label>Slow-motion factor (video)
-          <input type="number" id="setSlowmo" value="1" min="1" max="32" step="1">
-          <small>Bijv. 8 voor een 240 fps video die op 30 fps afspeelt</small>
+        <label>Slow-motion factor
+          <input type="number" id="setSlowmo" value="1" min="1" max="32" step="1" inputmode="numeric">
+          <small>8 voor 240 fps die op 30 fps afspeelt</small>
         </label>
-        <label>Afspeelsnelheid (video)
+        <label>Afspeelsnelheid video
           <select id="setPlayback">
             <option value="1">1×</option>
             <option value="0.5">0,5×</option>
             <option value="0.25">0,25×</option>
           </select>
         </label>
-        <label class="check"><input type="checkbox" id="setDebug"> Detectie tonen (debug)</label>
+        <label class="check"><input type="checkbox" id="setDebug"> Detectie tonen</label>
       </div>
-      <p class="calib-info" id="calibInfo">Niet gekalibreerd</p>
-    </section>
-
-    <section class="panel">
-      <h2>Eerdere sessies</h2>
-      <ol id="sessionList" class="shot-list"><li class="empty">Nog geen sessies opgeslagen</li></ol>
-    </section>
+    </details>
   </main>
+
+  <div class="toast hidden" id="toast" role="status"></div>
 
   <script src="tracker.js"></script>
   <script src="app.js"></script>
