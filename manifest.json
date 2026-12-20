@@ -1,0 +1,14 @@
+{
+  "name": "TT Speed – tafeltennis snelheidsmeter",
+  "short_name": "TT Speed",
+  "description": "Meet de balsnelheid van je tafeltennisslagen met je camera.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#0f172a",
+  "theme_color": "#0f172a",
+  "lang": "nl",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

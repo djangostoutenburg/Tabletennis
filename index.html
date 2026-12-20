@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f172a">
+  <title>TT Speed – tafeltennis snelheidsmeter</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="topbar">
+    <h1>🏓 TT Speed</h1>
+    <span id="status" class="status">Camera uit</span>
+  </header>
+
+  <main>
+    <section class="stage" id="stage">
+      <video id="video" playsinline muted></video>
+      <canvas id="overlay"></canvas>
+      <div class="hud">
+        <div class="hud-speed"><span id="hudSpeed">–</span><small>km/u</small></div>
+        <div class="hud-label" id="hudLabel">Start de camera</div>
+      </div>
+      <div class="calib-hint hidden" id="calibHint">
+        Tik op <b>punt 1</b> van je referentie (bijv. linker tafelrand)
+      </div>
+      <div class="placeholder" id="placeholder">
+        <p>Zet je telefoon <b>aan de zijkant</b> van de tafel, zodat je de hele tafel ziet.</p>
+        <p>Start daarna de camera of open een video.</p>
+      </div>
+    </section>
+
+    <section class="controls">
+      <button id="btnCamera" class="primary">📷 Camera starten</button>
+      <label class="button" for="fileInput">🎞️ Video openen</label>
+      <input type="file" id="fileInput" accept="video/*" hidden>
+      <button id="btnCalibrate" disabled>📏 Kalibreren</button>
+      <button id="btnMeasure" class="accent" disabled>▶️ Meten</button>
+      <button id="btnReset">↺ Reset</button>
+    </section>
+
+    <section class="stats">
+      <div class="card"><span class="label">Huidig</span><span class="value" id="statCurrent">–</span></div>
+      <div class="card"><span class="label">Hoogste</span><span class="value" id="statMax">–</span></div>
+      <div class="card"><span class="label">Gemiddeld</span><span class="value" id="statAvg">–</span></div>
+      <div class="card"><span class="label">Slagen</span><span class="value" id="statShots">0</span></div>
+    </section>
+
+    <section class="panel">
+      <h2>Laatste slagen</h2>
+      <ol id="shotList" class="shot-list"><li class="empty">Nog geen slagen gemeten</li></ol>
+    </section>
+
+    <section class="panel">
+      <h2>Instellingen</h2>
+      <div class="settings">
+        <label>Balkleur
+          <select id="setColor">
+            <option value="orange">Oranje</option>
+            <option value="white">Wit</option>
+          </select>
+        </label>
+        <label>Referentieafstand (cm)
+          <input type="number" id="setDistance" value="274" min="1" step="0.5">
+          <small>Tafellengte = 274 cm, breedte = 152,5 cm</small>
+        </label>
+        <label>Gevoeligheid
+          <input type="range" id="setSensitivity" min="1" max="10" value="5">
+        </label>
+        <label>Slow-motion factor (video)
+          <input type="number" id="setSlowmo" value="1" min="1" max="32" step="1">
+          <small>Bijv. 8 voor een 240 fps video die op 30 fps afspeelt</small>
+        </label>
+        <label>Afspeelsnelheid (video)
+          <select id="setPlayback">
+            <option value="1">1×</option>
+            <option value="0.5">0,5×</option>
+            <option value="0.25">0,25×</option>
+          </select>
+        </label>
+        <label class="check"><input type="checkbox" id="setDebug"> Detectie tonen (debug)</label>
+      </div>
+      <p class="calib-info" id="calibInfo">Niet gekalibreerd</p>
+    </section>
+
+    <section class="panel">
+      <h2>Eerdere sessies</h2>
+      <ol id="sessionList" class="shot-list"><li class="empty">Nog geen sessies opgeslagen</li></ol>
+    </section>
+  </main>
+
+  <script src="tracker.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
