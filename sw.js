@@ -1,6 +1,6 @@
 // Eenvoudige service worker: netwerk eerst, cache als terugval (offline gebruik).
-const CACHE = 'ttspeed-v8';
-const ASSETS = ['./', 'index.html', 'style.css', 'tracker.js', 'modes.js', 'app.js', 'manifest.json', 'icon.svg'];
+const CACHE = 'ttspeed-v9';
+const ASSETS = ['./', 'index.html', 'style.css', 'tracker.js', 'modes.js', 'app.js', 'manifest.json', 'icon.svg', 'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(ASSETS)));

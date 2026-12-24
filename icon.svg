@@ -1,7 +1,39 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="96" fill="#0f172a"/>
-  <ellipse cx="220" cy="230" rx="130" ry="140" fill="#dc2626" transform="rotate(-35 220 230)"/>
-  <rect x="300" y="300" width="50" height="150" rx="20" fill="#a16207" transform="rotate(-35 325 375)"/>
-  <circle cx="390" cy="130" r="48" fill="#f97316"/>
-  <path d="M300 150h-90M310 180h-120M300 210h-80" stroke="#f97316" stroke-width="14" stroke-linecap="round" opacity=".6"/>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1d4fb8"/><stop offset="1" stop-color="#11358a"/></linearGradient>
+    <radialGradient id="ball" cx=".35" cy=".3" r=".75"><stop offset="0" stop-color="#ffc08a"/><stop offset=".45" stop-color="#ff6b1a"/><stop offset="1" stop-color="#d94e08"/></radialGradient>
+    <linearGradient id="rub" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f2525e"/><stop offset="1" stop-color="#c81f31"/></linearGradient>
+    <linearGradient id="wood" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#f4d7a1"/><stop offset="1" stop-color="#d6a865"/></linearGradient>
+  </defs>
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <rect x="46" y="46" width="420" height="420" rx="78" fill="none" stroke="#fff" stroke-width="10" opacity=".95"/><path d="M256 0V512" stroke="#fff" stroke-width="5" opacity=".55"/><rect x="0" y="262" width="512" height="10" fill="#0a2460" opacity=".45"/><rect x="0" y="248" width="512" height="14" fill="#fff"/><rect x="0" y="248" width="512" height="4" fill="#dfe6f7"/>
+  <g transform="translate(0.0 0.0) scale(1.0)">
+    <!-- schaduw van batje en bal op de tafel -->
+    <g fill="#071d52" opacity=".35">
+      <ellipse cx="226" cy="318" rx="118" ry="128" transform="rotate(-38 226 318)"/>
+      <rect x="292" y="368" width="54" height="130" rx="24" transform="rotate(-38 319 433)"/>
+      <ellipse cx="392" cy="176" rx="40" ry="17"/>
+    </g>
+    <!-- snelheidsspoor van de bal -->
+    <g stroke-linecap="round" fill="none" stroke="#fff">
+      <path d="M312 150 H214" stroke-width="15" opacity=".9"/>
+      <path d="M318 116 H236" stroke-width="11" opacity=".65"/>
+      <path d="M330 84 H276" stroke-width="7" opacity=".45"/>
+    </g>
+    <!-- handvat: lichte kant en schaduwkant -->
+    <g transform="rotate(-38 300 408)">
+      <rect x="273" y="330" width="54" height="150" rx="24" fill="url(#wood)"/>
+      <rect x="306" y="330" width="21" height="150" rx="10" fill="#b8854a" opacity=".55"/>
+      <rect x="273" y="330" width="54" height="34" fill="#8a5a2b" opacity=".35"/>
+    </g>
+    <!-- blad: rand (schaduw), rubber, lichtrand -->
+    <g transform="rotate(-38 205 290)">
+      <ellipse cx="211" cy="297" rx="116" ry="126" fill="#7d1220"/>
+      <ellipse cx="205" cy="290" rx="116" ry="126" fill="url(#rub)"/>
+      <path d="M118 240 A116 126 0 0 1 238 168" stroke="#ff9aa2" stroke-width="9" fill="none" stroke-linecap="round" opacity=".8"/>
+    </g>
+    <!-- bal -->
+    <circle cx="370" cy="124" r="50" fill="url(#ball)"/>
+    <path d="M338 102 A40 40 0 0 1 370 82" stroke="#fff" stroke-width="8" fill="none" stroke-linecap="round" opacity=".7"/>
+  </g>
 </svg>

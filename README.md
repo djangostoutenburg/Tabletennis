@@ -110,7 +110,7 @@ node tests/e2e_rally.js /tmp/rally.webm    # stuitpunten, zones, hoogte over het
 | `app.js` | Camera, kalibratie, meetlus, weergave, tabbladen, spelers, records |
 | `modes.js` | Trainingen en scores |
 | `tracker.js` | `BallDetector` (kandidaten), `BallTracker` (sporen volgen) en `SpeedAnalyzer` (snelheid + slagen), `analyzeShot` (stuitpunten, zone, hoogte over het net) |
-| `sw.js`, `manifest.json`, `icon.svg` | PWA / offline |
+| `sw.js`, `manifest.json`, `icon.svg`, `icons/` | PWA / offline, app-icoon (PNG voor iPhone en Android, ook "maskable") |
 
 ## Ideeën voor later
 
