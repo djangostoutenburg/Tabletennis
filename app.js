@@ -19,7 +19,8 @@
    'lsSpeed', 'lsNet', 'lsZone', 'lsZoneSub', 'lsHeight', 'placeSvg', 'zoneBars',
    'sideSeg', 'modeList', 'playerSelect', 'playerForm', 'playerName', 'records', 'progressChart', 'boardSeg', 'leaderboard',
    'resultSheet', 'resultKicker', 'resultTitle', 'resultScore', 'resultUnit', 'resultBadge', 'resultDetails',
-   'btnAgain', 'btnToOverview', 'btnCloseResult'].forEach(id => { ui[id] = $(id); });
+   'btnAgain', 'btnToOverview', 'btnCloseResult',
+   'btnView', 'viewIcon', 'viewText', 'blindSpeed', 'blindLabel'].forEach(id => { ui[id] = $(id); });
 
   const detector = new BallDetector();
   const analyzer = new SpeedAnalyzer();
@@ -69,6 +70,7 @@
     if (s.slowmo) ui.setSlowmo.value = s.slowmo;
     ui.setDebug.checked = !!s.debug;
     ui.setSpeak.checked = !!s.speak;
+    state.hideVideo = !!s.hideVideo;
     ui.sideSeg.dataset.side = s.side === 'rechts' ? 'rechts' : 'links';
     if (ZONES.includes(s.zone)) state.targetZone = s.zone;
     if (s.playback) ui.setPlayback.value = s.playback;
@@ -80,7 +82,7 @@
       color: ui.setColor.value, distance: ui.setDistance.value,
       sensitivity: ui.setSensitivity.value, slowmo: ui.setSlowmo.value, debug: ui.setDebug.checked,
       speak: ui.setSpeak.checked, playback: ui.setPlayback.value, camera: ui.setCamera.value,
-      side: ui.sideSeg.dataset.side, zone: state.targetZone,
+      side: ui.sideSeg.dataset.side, zone: state.targetZone, hideVideo: state.hideVideo,
     });
   }
 
@@ -251,6 +253,7 @@
     video.srcObject = null;
     state.source = null;
     state.trail = [];
+    updateView();
   }
 
   /*
@@ -347,12 +350,26 @@
     drawOverlay();
   }
 
+  /* Camerabeeld tonen of verbergen. Verborgen blijft de video gewoon lopen
+     (alleen onzichtbaar), zodat het meten doorgaat. Tijdens kalibreren altijd tonen. */
+  function updateView() {
+    const blind = !!state.hideVideo && !!state.source && !state.calibrating;
+    ui.stage.classList.toggle('blind', blind);
+    ui.btnView.classList.toggle('hidden', !state.source);
+    ui.btnView.setAttribute('aria-pressed', String(!!state.hideVideo));
+    ui.viewIcon.setAttribute('href', state.hideVideo ? '#i-eye' : '#i-eye-off');
+    ui.viewText.textContent = state.hideVideo ? 'Beeld aan' : 'Beeld uit';
+    ui.btnView.title = state.hideVideo ? 'Camerabeeld tonen' : 'Camerabeeld verbergen (alleen cijfers)';
+    requestAnimationFrame(drawOverlay);
+  }
+
   function onSourceReady(label) {
     ui.placeholder.classList.add('hidden');
     ui.status.textContent = label;
     ui.status.classList.add('live');
     ui.btnCalibrate.disabled = false;
     configureGeometry();
+    updateView();
     detector.reset();
     tracker.reset();
     state.clock = null;
@@ -375,6 +392,7 @@
     ui.btnCalibrate.classList.add('on');
     ui.stage.classList.add('picking');
     if (state.source === 'file') video.pause();
+    updateView(); // om te kalibreren moet je de tafel zien
   }
 
   function onStageTap(ev) {
@@ -392,6 +410,7 @@
       ui.calibHint.classList.add('hidden');
       ui.btnCalibrate.classList.remove('on');
       ui.stage.classList.remove('picking');
+      updateView();
       updateCalibInfo();
       toast(`Gekalibreerd op ${state.calibration.distanceCm} cm. Druk op Meten.`, 2500);
     }
@@ -1063,6 +1082,19 @@
   window.addEventListener('orientationchange', onGeometryChange);
   const resizeObs = new ResizeObserver(drawOverlay);
   resizeObs.observe(overlay);
+
+  // Beeld aan/uit; het grote getal volgt de meter.
+  ui.btnView.addEventListener('click', e => {
+    e.stopPropagation();
+    state.hideVideo = !state.hideVideo;
+    saveSettings();
+    updateView();
+    if (state.hideVideo) toast('Beeld verborgen. De camera meet gewoon door.', 2500);
+  });
+  ui.btnView.addEventListener('pointerdown', e => e.stopPropagation());
+  const mirror = () => { ui.blindSpeed.textContent = ui.hudSpeed.textContent; ui.blindLabel.textContent = ui.hudLabel.textContent; };
+  new MutationObserver(mirror).observe(ui.hudSpeed, { childList: true, characterData: true, subtree: true });
+  new MutationObserver(mirror).observe(ui.hudLabel, { childList: true, characterData: true, subtree: true });
 
   // Tabbladen en trainingen
   window.addEventListener('hashchange', showView);

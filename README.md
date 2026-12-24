@@ -15,6 +15,8 @@ Geen tafel bij de hand? Tik op **Demo**: een gesimuleerde bal laat zien hoe de m
 3. **Kalibreren** – tik op twee punten met een bekende afstand. Standaard: de twee uiteinden van de tafel (274 cm). Pas de afstand aan bij *Instellingen* als je iets anders gebruikt (bijv. de breedte: 152,5 cm).
 4. Tik op **Meten** en speel!
 
+**Alleen de cijfers zien?** Tik op het oogje rechtsboven in het beeld (*Beeld uit*). De camera blijft gewoon meten, maar je ziet alleen een groot snelheidsgetal. Bij het kalibreren komt het beeld vanzelf even terug, ook na het draaien van de telefoon, zodat je de tafel kunt aantikken. De keuze wordt onthouden.
+
 De app toont de actuele snelheid, de piek per slag, je hoogste en gemiddelde snelheid en het aantal slagen. Een slag eindigt als de bal van richting wisselt of uit beeld gaat.
 
 ### Per slag
