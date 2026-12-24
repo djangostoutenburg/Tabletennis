@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>TT Speed</title>
-  <meta name="claude:search" content="TT Speed is een tafeltennis snelheidsmeter die de balsnelheid in km/u meet met de camera of een opgenomen video. Je kalibreert op de tafellengte, drukt op meten en ziet per slag de piek, je hoogste en gemiddelde snelheid. Donkere sportapp met een snelheidsmeter-ring, tafelblauw en een oranje bal, met een ingebouwde demo.">
+  <meta name="claude:search" content="TT Speed is een tafeltennis trainingsapp die met de camera of een video per slag de balsnelheid, het stuitpunt op de tafel en de hoogte boven het net meet. Je kiest trainingen zoals service-training, plaatsing, een snelheidstest en een doelsnelheid-spel, en bekijkt voortgang, records en een ranglijst per speler. Donkere sportapp met een snelheidsmeter-ring, tafelblauw en een oranje bal, met een ingebouwde demo.">
   <meta name="theme-color" content="#101216">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
@@ -34,10 +34,16 @@
       </svg>
       <span>TT Speed</span>
     </div>
+    <nav class="tabs" aria-label="Onderdelen">
+      <a href="#live" data-view="live">Live</a>
+      <a href="#training" data-view="training">Training</a>
+      <a href="#overzicht" data-view="overzicht">Overzicht</a>
+    </nav>
     <span id="status" class="pill">Geen bron</span>
   </header>
 
   <main>
+   <div class="view" id="view-live">
     <section class="hero">
       <div class="stage" id="stage">
         <video id="video" playsinline muted></video>
@@ -87,6 +93,15 @@
       </aside>
     </section>
 
+    <div class="banner hidden" id="banner">
+      <div>
+        <b id="bannerTitle">Training</b>
+        <span id="bannerProgress"></span>
+      </div>
+      <p id="bannerFeedback">Sla je eerste bal</p>
+      <button id="btnEndTraining" class="ghost">Stoppen</button>
+    </div>
+
     <nav class="dock" aria-label="Bediening">
       <button id="btnCamera"><svg><use href="#i-cam"/></svg><span>Camera</span></button>
       <label class="btn" for="fileInput" tabindex="0" id="btnFile"><svg><use href="#i-film"/></svg><span>Video</span></label>
@@ -99,12 +114,19 @@
 
     <section class="lists">
       <div class="panel">
-        <h2>Slagen deze sessie</h2>
-        <ol id="shotList" class="bars"></ol>
+        <h2>Laatste slag</h2>
+        <div class="last" id="lastShot">
+          <div><span>Snelheid</span><b id="lsSpeed">–</b><small>km/u</small></div>
+          <div><span>Over het net</span><b id="lsNet">–</b><small>cm</small></div>
+          <div><span>Stuit</span><b id="lsZone">–</b><small id="lsZoneSub">&nbsp;</small></div>
+          <div><span>Hoogste punt</span><b id="lsHeight">–</b><small>cm boven tafel</small></div>
+        </div>
+        <svg class="place" id="placeSvg" viewBox="0 0 1000 215" role="img" aria-label="Zijaanzicht van de tafel met baan en stuitpunten"></svg>
+        <div class="zones" id="zoneBars"></div>
       </div>
       <div class="panel">
-        <h2>Eerdere sessies</h2>
-        <ol id="sessionList" class="bars"></ol>
+        <h2>Slagen deze sessie</h2>
+        <ol id="shotList" class="bars"></ol>
       </div>
     </section>
 
@@ -145,11 +167,70 @@
         <label class="check"><input type="checkbox" id="setDebug"> Detectie tonen</label>
       </div>
     </details>
+   </div>
+
+   <div class="view hidden" id="view-training">
+    <section class="panel intro-panel">
+      <h2>Kies een training</h2>
+      <p>Alleen slagen die van jou af gaan tellen mee, dus terugballen van je partner of een robot niet. Geef aan aan welke kant je in beeld staat.</p>
+      <div class="seg" role="radiogroup" aria-label="Waar sta je in beeld?" id="sideSeg">
+        <button data-side="links" role="radio">Ik sta links in beeld</button>
+        <button data-side="rechts" role="radio">Ik sta rechts in beeld</button>
+      </div>
+    </section>
+    <div class="modes" id="modeList"></div>
+   </div>
+
+   <div class="view hidden" id="view-overzicht">
+    <section class="panel">
+      <div class="player-row">
+        <label>Speler
+          <select id="playerSelect"></select>
+        </label>
+        <form id="playerForm" class="add-player">
+          <input id="playerName" placeholder="Nieuwe speler" maxlength="24" autocomplete="off">
+          <button type="submit">Toevoegen</button>
+        </form>
+      </div>
+    </section>
+    <section class="records" id="records"></section>
+    <section class="panel">
+      <h2>Voortgang topsnelheid</h2>
+      <div class="chart" id="progressChart"></div>
+    </section>
+    <section class="lists">
+      <div class="panel">
+        <h2>Ranglijst op dit toestel</h2>
+        <div class="seg small" id="boardSeg"></div>
+        <ol id="leaderboard" class="bars"></ol>
+      </div>
+      <div class="panel">
+        <h2>Eerdere sessies</h2>
+        <ol id="sessionList" class="bars"></ol>
+      </div>
+    </section>
+   </div>
   </main>
+
+  <div class="sheet hidden" id="resultSheet" role="dialog" aria-modal="true" aria-labelledby="resultTitle">
+    <div class="sheet-card">
+      <span class="sheet-kicker" id="resultKicker">Training klaar</span>
+      <h2 id="resultTitle">Resultaat</h2>
+      <div class="sheet-score"><b id="resultScore">0</b><span id="resultUnit"></span></div>
+      <p class="sheet-badge hidden" id="resultBadge">Nieuw persoonlijk record</p>
+      <ul id="resultDetails"></ul>
+      <div class="sheet-actions">
+        <button id="btnAgain" class="go">Opnieuw</button>
+        <button id="btnToOverview">Naar overzicht</button>
+        <button id="btnCloseResult" class="ghost">Sluiten</button>
+      </div>
+    </div>
+  </div>
 
   <div class="toast hidden" id="toast" role="status"></div>
 
   <script src="tracker.js"></script>
+  <script src="modes.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

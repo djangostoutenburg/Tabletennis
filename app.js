@@ -14,7 +14,12 @@
   ['status', 'placeholder', 'stage', 'hudSpeed', 'hudLabel', 'calibHint', 'gaugeFill', 'gaugePeak',
    'btnCamera', 'fileInput', 'btnDemo', 'btnCalibrate', 'btnMeasure', 'btnReset', 'measureIcon', 'measureText',
    'statMax', 'statAvg', 'statShots', 'shotList', 'sessionList', 'calibInfo', 'toast',
-   'setColor', 'setDistance', 'setSensitivity', 'setSlowmo', 'setPlayback', 'setDebug', 'setCamera', 'setSpeak'].forEach(id => { ui[id] = $(id); });
+   'setColor', 'setDistance', 'setSensitivity', 'setSlowmo', 'setPlayback', 'setDebug', 'setCamera', 'setSpeak',
+   'banner', 'bannerTitle', 'bannerProgress', 'bannerFeedback', 'btnEndTraining',
+   'lsSpeed', 'lsNet', 'lsZone', 'lsZoneSub', 'lsHeight', 'placeSvg', 'zoneBars',
+   'sideSeg', 'modeList', 'playerSelect', 'playerForm', 'playerName', 'records', 'progressChart', 'boardSeg', 'leaderboard',
+   'resultSheet', 'resultKicker', 'resultTitle', 'resultScore', 'resultUnit', 'resultBadge', 'resultDetails',
+   'btnAgain', 'btnToOverview', 'btnCloseResult'].forEach(id => { ui[id] = $(id); });
 
   const detector = new BallDetector();
   const analyzer = new SpeedAnalyzer();
@@ -40,6 +45,10 @@
     lastSpeedAt: 0,
     savedCount: 0,
     sessionPeak: 0,
+    free: new Training('free'),  // alle slagen van deze sessie (vrij spelen)
+    training: null,              // lopende training, of null
+    targetZone: 'lang',
+    board: 'free',
   };
 
   /* ---------- Opslag (kan ontbreken in sommige browsers) ---------- */
@@ -60,6 +69,8 @@
     if (s.slowmo) ui.setSlowmo.value = s.slowmo;
     ui.setDebug.checked = !!s.debug;
     ui.setSpeak.checked = !!s.speak;
+    ui.sideSeg.dataset.side = s.side === 'rechts' ? 'rechts' : 'links';
+    if (ZONES.includes(s.zone)) state.targetZone = s.zone;
     if (s.playback) ui.setPlayback.value = s.playback;
     applySettings();
   }
@@ -69,6 +80,7 @@
       color: ui.setColor.value, distance: ui.setDistance.value,
       sensitivity: ui.setSensitivity.value, slowmo: ui.setSlowmo.value, debug: ui.setDebug.checked,
       speak: ui.setSpeak.checked, playback: ui.setPlayback.value, camera: ui.setCamera.value,
+      side: ui.sideSeg.dataset.side, zone: state.targetZone,
     });
   }
 
@@ -466,8 +478,11 @@
   function resetSession() {
     if (state.measuring) toggleMeasure();
     analyzer.reset();
+    state.free = new Training('free');
     state.trail = [];
     state.savedCount = 0;
+    renderLastShot(null);
+    renderPlacement();
     setGauge(0, 0);
     ui.hudSpeed.textContent = '0';
     renderStats();
@@ -595,13 +610,16 @@
     ui.gaugePeak.setAttribute('stroke-dasharray', peak ? `0 ${Math.max(0, p - 0.8)} 1.6 100` : '0 100');
   }
 
-  function speak(kmh) {
-    if (!ui.setSpeak.checked || !window.speechSynthesis) return;
+  const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const ZONE_COLOR = { kort: '#ffd166', halflang: '#3a6cf0', lang: '#ff5a1f' };
+
+  function speak(text) {
+    if (!ui.setSpeak.checked || !window.speechSynthesis || !text) return;
     const now = performance.now();
     if (now - state.lastSpoken < 1200) return; // niet door elkaar praten in een rally
     state.lastSpoken = now;
     try {
-      const u = new SpeechSynthesisUtterance(String(Math.round(kmh)));
+      const u = new SpeechSynthesisUtterance(String(text));
       u.lang = 'nl-NL';
       u.rate = 1.2;
       speechSynthesis.cancel();
@@ -609,14 +627,36 @@
     } catch (e) { /* negeren */ }
   }
 
+  /* Tafel in meters (beeldcoördinaten) voor plaatsing en hoogte. */
+  function tableMeters() {
+    const c = state.calibration, mpp = metersPerVideoPx();
+    if (!c || !mpp) return null;
+    return { p1: { x: c.p1.x * mpp, y: c.p1.y * mpp }, p2: { x: c.p2.x * mpp, y: c.p2.y * mpp } };
+  }
+
   function onShot(shot) {
-    speak(shot.peak);
+    shot.metrics = analyzeShot(shot.points, tableMeters());
+    state.free.add(shot, shot.metrics);
+    let fb = null;
+    if (state.training) fb = state.training.add(shot, shot.metrics);
+    speak(fb ? fb.speak : state.training ? '' : Math.round(shot.peak));
+
     state.sessionPeak = Math.max(state.sessionPeak, shot.peak);
     ui.hudSpeed.textContent = Math.round(shot.peak);
     setGauge(shot.peak, state.sessionPeak);
     ui.hudLabel.textContent = `Slag ${analyzer.shots.length} · piek ${Math.round(shot.peak)} km/u`;
     renderStats();
     renderShots();
+    renderLastShot(shot);
+    renderPlacement();
+    if (state.training) {
+      if (fb) {
+        ui.bannerFeedback.textContent = fb.text;
+        ui.bannerFeedback.className = fb.ok === true ? 'ok' : fb.ok === false ? 'bad' : '';
+      }
+      ui.bannerProgress.textContent = state.training.progress();
+      if (state.training.done) finishTraining(true);
+    }
   }
 
   /* ---------- Weergave ---------- */
@@ -629,13 +669,21 @@
     ui.statAvg.textContent = s.count ? Math.round(s.avg) : '–';
   }
 
-  const barRow = (n, value, max, sub, best) => `
+  const fmtScore = (v, unit) => unit === 'km/u' ? Math.round(v) : String(Math.round(v * 10) / 10);
+  const barRow = (n, value, max, sub, best, unit = 'km/u') => `
     <li class="${best ? 'best' : ''}">
       <span class="n">${n}</span>
-      <span class="track"><i style="width:${Math.max(3, value / max * 100).toFixed(1)}%"></i></span>
-      <span class="v">${Math.round(value)}<small>km/u</small></span>
+      <span class="track"><i style="width:${Math.max(3, max ? value / max * 100 : 0).toFixed(1)}%"></i></span>
+      <span class="v">${fmtScore(value, unit)}<small>${esc(unit)}</small></span>
       <span class="sub">${sub}</span>
     </li>`;
+
+  function shotSub(s) {
+    const m = s.metrics, parts = [`naar ${s.direction}`];
+    if (m && m.landing) parts.push(`stuit ${m.landing.zone}`);
+    if (m && m.net) parts.push(`${fmtNet(m.net.clearance)} over net`);
+    return parts.join(' · ');
+  }
 
   function renderShots() {
     const all = analyzer.shots;
@@ -646,36 +694,250 @@
     const max = analyzer.stats().max;
     ui.shotList.innerHTML = all.slice(-30).map((s, i, arr) => {
       const n = all.length - arr.length + i + 1;
-      return barRow('#' + n, s.peak, max, `gem. ${Math.round(s.avg)} km/u · naar ${s.direction}`, s.peak === max);
+      return barRow('#' + n, s.peak, max, shotSub(s), s.peak === max);
     }).reverse().join('');
   }
 
-  function loadSessions() { return store.get(SESSIONS_KEY) || []; }
+  function renderLastShot(shot) {
+    const m = shot && shot.metrics;
+    ui.lsSpeed.textContent = shot ? Math.round(shot.peak) : '–';
+    ui.lsNet.textContent = m && m.net ? fmtNet(m.net.clearance).replace(' cm', '') : '–';
+    const b = m && (m.landing || m.bounces[0]);
+    ui.lsZone.textContent = b ? b.zone : '–';
+    ui.lsZoneSub.textContent = !shot ? '\u00a0' : b ? (b.side === 'over' ? 'andere helft' : 'eigen helft') : 'geen stuit gezien';
+    ui.lsHeight.textContent = m ? Math.max(0, Math.round(m.maxHeight * 100)) : '–';
+  }
 
+  /* Zijaanzicht van de tafel: baan van de laatste slag en alle stuitpunten. */
+  function renderPlacement() {
+    const L = 2.74, X = sv => 60 + sv / L * 880, T = 150, Y = h => T - h * 280;
+    const shots = analyzer.shots.filter(s => s.metrics).slice(-40);
+    const last = shots[shots.length - 1];
+    // Zones per helft: lang (bij de achterlijn), halflang, kort (bij het net).
+    const bands = [[0, 0.37, 'lang'], [0.37, 0.87, 'halflang'], [0.87, 1.37, 'kort'], [1.37, 1.87, 'kort'], [1.87, 2.37, 'halflang'], [2.37, 2.74, 'lang']];
+    let svg = bands.map(([a, b, z]) =>
+      `<rect x="${X(a) + 1}" y="${T + 8}" width="${X(b) - X(a) - 2}" height="14" rx="3" fill="${ZONE_COLOR[z]}" opacity=".35"/>` +
+      `<text x="${(X(a) + X(b)) / 2}" y="${T + 56}" text-anchor="middle">${z === 'halflang' ? 'half' : z}</text>`).join('');
+    svg += `<rect x="${X(0)}" y="${T}" width="${X(L) - X(0)}" height="7" rx="2" fill="#2253d6"/>` +
+      `<rect x="${X(L / 2) - 2}" y="${Y(NET_HEIGHT_M)}" width="4" height="${T - Y(NET_HEIGHT_M)}" fill="#e8ecf5"/>`;
+    // p1 is het eerst aangetikte uiteinde; staat dat rechts in beeld, dan spiegelen.
+    const flip = isTableFlipped();
+    const sx = sv => X(flip ? L - sv : sv);
+    shots.forEach((s, i) => {
+      const lastOne = s === last;
+      s.metrics.bounces.forEach(b => {
+        if (!b.onTable) return;
+        svg += `<circle cx="${sx(b.s)}" cy="${T - 6}" r="${lastOne ? 10 : 6}" fill="${ZONE_COLOR[b.zone]}" opacity="${lastOne ? 1 : 0.25 + 0.5 * i / shots.length}"${lastOne ? ' stroke="#fff" stroke-width="3"' : ''}/>`;
+      });
+    });
+    if (last && last.metrics.path) {
+      const d = last.metrics.path.map((p, i) => `${i ? 'L' : 'M'}${sx(p.s).toFixed(1)},${Y(p.h).toFixed(1)}`).join('');
+      svg += `<path d="${d}" fill="none" stroke="#ff6a1f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+    }
+    if (!shots.length) svg += `<text x="500" y="80" text-anchor="middle">Hier verschijnt waar je ballen stuiten</text>`;
+    ui.placeSvg.innerHTML = svg;
+
+    // Verdeling van de stuitpunten op de andere helft.
+    const counts = { kort: 0, halflang: 0, lang: 0 };
+    shots.forEach(s => { if (s.metrics.landing) counts[s.metrics.landing.zone]++; });
+    const total = counts.kort + counts.halflang + counts.lang;
+    const target = state.training && state.training.mode === 'target' ? state.training.zone : null;
+    ui.zoneBars.innerHTML = ZONES.map(z => `
+      <div class="z-${z}">
+        <span class="name">${z}${z === target ? ' (doel)' : ''}</span>
+        <span class="track"><i style="width:${total ? counts[z] / total * 100 : 0}%"></i></span>
+        <b>${counts[z]}</b>
+      </div>`).join('');
+  }
+
+  /* Ligt p1 (eerst aangetikt) rechts in beeld? Dan het zijaanzicht spiegelen. */
+  function isTableFlipped() {
+    const c = state.calibration;
+    return !!c && c.p1.x > c.p2.x;
+  }
+
+  /* ---------- Trainingen ---------- */
+
+  function renderModes() {
+    const side = ui.sideSeg.dataset.side || 'links';
+    ui.sideSeg.querySelectorAll('button').forEach(b => {
+      b.classList.toggle('on', b.dataset.side === side);
+      b.setAttribute('aria-checked', b.dataset.side === side);
+    });
+    const best = bestScores(currentPlayer().id);
+    ui.modeList.innerHTML = Object.entries(MODES).map(([key, m]) => `
+      <article class="mode">
+        <h3>${esc(m.title)}</h3>
+        <p>${esc(m.blurb)}</p>
+        ${key === 'target' ? `<div class="seg small" data-zone-seg>${ZONES.map(z =>
+          `<button data-zone="${z}" class="${z === state.targetZone ? 'on' : ''}">${z}</button>`).join('')}</div>` : ''}
+        <span class="best">${best[key] !== undefined ? `Jouw record: <b>${fmtScore(best[key], m.unit)}</b> ${esc(m.unit)}` : 'Nog geen record'}</span>
+        <button class="go" data-start="${key}"><svg><use href="#i-play"/></svg>Start</button>
+      </article>`).join('');
+  }
+
+  function startTraining(mode) {
+    state.training = mode === 'free' ? null : new Training(mode, { zone: state.targetZone, playerSide: ui.sideSeg.dataset.side || 'links' });
+    location.hash = '#live';
+    if (!state.training) { ui.banner.classList.add('hidden'); return; }
+    ui.banner.classList.remove('hidden');
+    ui.bannerTitle.textContent = state.training.def.title;
+    ui.bannerProgress.textContent = state.training.progress();
+    ui.bannerFeedback.className = '';
+    if (!state.source) {
+      ui.bannerFeedback.textContent = 'Start de camera (of Video/Demo) en kalibreer op de tafel.';
+    } else if (!metersPerVideoPx()) {
+      ui.bannerFeedback.textContent = 'Kalibreer eerst: tik op beide tafeluiteinden.';
+      startCalibration();
+    } else {
+      ui.bannerFeedback.textContent = state.training.mode === 'game' ? `Sla ${state.training.goal} km/u` : 'Sla je eerste bal';
+      if (!state.measuring) toggleMeasure();
+    }
+    if (state.training.mode === 'game') speak(`Sla ${state.training.goal}`);
+    renderPlacement();
+  }
+
+  function finishTraining(complete) {
+    const tr = state.training;
+    if (!tr) return;
+    state.training = null;
+    ui.banner.classList.add('hidden');
+    state.lastTraining = { mode: tr.mode };
+    const r = tr.result();
+    const player = currentPlayer();
+    const prevBest = bestScores(player.id)[tr.mode];
+    const saved = complete && state.source !== 'demo' && r.count > 0;
+    if (saved) addSession({ ...sessionFromResult(r), player: player.id });
+    ui.resultKicker.textContent = complete ? `${player.name} · training klaar` : `Gestopt na ${r.count} van ${tr.total}`;
+    ui.resultTitle.textContent = r.title;
+    ui.resultScore.textContent = r.count ? fmtScore(r.score, r.unit) : '–';
+    ui.resultUnit.textContent = r.unit;
+    const record = saved && (prevBest === undefined || r.score > prevBest);
+    ui.resultBadge.classList.toggle('hidden', !record);
+    const notes = [...r.details];
+    if (!saved) notes.push(state.source === 'demo' ? 'Demo: niet opgeslagen' : 'Niet afgemaakt: niet opgeslagen');
+    ui.resultDetails.innerHTML = notes.map(d => `<li>${esc(d)}</li>`).join('');
+    ui.resultSheet.classList.remove('hidden');
+    ui.btnAgain.focus();
+    speak(record ? 'Nieuw record!' : '');
+  }
+
+  /* ---------- Spelers en sessies ---------- */
+
+  const PLAYERS_KEY = 'ttspeed.players';
+  function loadPlayers() {
+    const p = store.get(PLAYERS_KEY);
+    return p && p.list && p.list.length ? p : { list: [{ id: 'p1', name: 'Speler 1' }], current: 'p1' };
+  }
+  function currentPlayer() {
+    const p = loadPlayers();
+    return p.list.find(x => x.id === p.current) || p.list[0];
+  }
+
+  function loadSessions() {
+    // Oude sessies (zonder speler/training) horen bij de eerste speler, vrij spelen.
+    return (store.get(SESSIONS_KEY) || []).map(s => ({ mode: 'free', player: 'p1', score: s.max, unit: 'km/u', ...s }));
+  }
+
+  function addSession(sess) {
+    const all = loadSessions();
+    all.push({ date: Date.now(), ...sess });
+    store.set(SESSIONS_KEY, all.slice(-300));
+  }
+
+  function sessionFromResult(r) {
+    return { mode: r.mode, count: r.count, max: r.max, avg: r.avg, score: r.score, unit: r.unit, zones: r.zones || null, netAvg: r.netAvg, target: r.target || null };
+  }
+
+  /* Vrij spelen wordt bij stoppen opgeslagen (en bijgewerkt als je verder meet). */
   function saveSession() {
-    const s = analyzer.stats();
-    if (!s.count || s.count === state.savedCount || state.source === 'demo') return;
-    const sessions = loadSessions();
-    if (state.savedCount && sessions.length) sessions.pop();
-    sessions.push({ date: Date.now(), count: s.count, max: s.max, avg: s.avg });
-    store.set(SESSIONS_KEY, sessions.slice(-50));
-    state.savedCount = s.count;
+    const r = state.free.result();
+    if (!r.count || r.count === state.savedCount || state.source === 'demo') return;
+    const all = loadSessions();
+    if (state.savedCount && all.length && all[all.length - 1].mode === 'free') all.pop();
+    all.push({ date: Date.now(), ...sessionFromResult(r), player: currentPlayer().id });
+    store.set(SESSIONS_KEY, all.slice(-300));
+    state.savedCount = r.count;
     renderSessions();
   }
 
+  function bestScores(playerId) {
+    const best = {};
+    loadSessions().filter(s => s.player === playerId).forEach(s => {
+      if (best[s.mode] === undefined || s.score > best[s.mode]) best[s.mode] = s.score;
+      // Topsnelheid telt uit elke training mee.
+      if (best.free === undefined || s.max > best.free) best.free = s.max;
+    });
+    return best;
+  }
+
   function renderSessions() {
-    const sessions = loadSessions();
+    const me = currentPlayer().id;
+    const sessions = loadSessions().filter(s => s.player === me);
     if (!sessions.length) {
-      ui.sessionList.innerHTML = '<li class="empty">Nog geen opgeslagen sessies. Ze verschijnen hier na het stoppen van een meting.</li>';
+      ui.sessionList.innerHTML = '<li class="empty">Nog geen opgeslagen sessies. Ze verschijnen hier na een training of na het stoppen van een meting.</li>';
       return;
     }
     const max = Math.max(...sessions.map(s => s.max));
-    ui.sessionList.innerHTML = sessions.slice().reverse().map(s => {
+    ui.sessionList.innerHTML = sessions.slice(-50).reverse().map(s => {
       const d = new Date(s.date);
       const when = d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' });
       const time = d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
-      return barRow(when, s.max, max, `${time} · ${s.count} slagen · gem. ${Math.round(s.avg)} km/u`, s.max === max);
+      const m = MODES[s.mode] || MODES.free;
+      const score = s.mode === 'free' ? '' : ` · score ${fmtScore(s.score, s.unit)} ${s.unit}`;
+      return barRow(when, s.max, max, `${time} · ${esc(m.title)} · ${s.count} slagen${esc(score)}`, s.max === max);
     }).join('');
+  }
+
+  const BOARDS = [['free', 'Topsnelheid'], ['speedtest', 'Snelheidstest'], ['serve', 'Service'], ['target', 'Plaatsing'], ['game', 'Doelsnelheid']];
+
+  function renderDashboard() {
+    const players = loadPlayers();
+    ui.playerSelect.innerHTML = players.list.map(p =>
+      `<option value="${esc(p.id)}"${p.id === players.current ? ' selected' : ''}>${esc(p.name)}</option>`).join('');
+    const me = currentPlayer().id;
+    const best = bestScores(me);
+    const mine = loadSessions().filter(s => s.player === me);
+    const totalShots = mine.reduce((a, s) => a + (s.count || 0), 0);
+    const cards = [
+      ['Topsnelheid', best.free, 'km/u', true], ['Snelheidstest', best.speedtest, 'km/u'],
+      ['Service', best.serve, '% goed'], ['Plaatsing', best.target, '% raak'],
+      ['Doelsnelheid', best.game, 'punten'], ['Slagen gemeten', totalShots || undefined, ''],
+    ];
+    ui.records.innerHTML = cards.map(([label, v, unit, top]) => `
+      <div class="${top ? 'top' : ''}"><span>${label}</span><b>${v === undefined ? '–' : fmtScore(v, unit || 'km/u')}</b><small>${v === undefined ? '' : esc(unit)}</small></div>`).join('');
+
+    // Voortgang: topsnelheid van de laatste sessies.
+    const recent = mine.slice(-16);
+    const top = Math.max(1, ...recent.map(s => s.max));
+    ui.progressChart.innerHTML = recent.length ? recent.map(s => {
+      const d = new Date(s.date);
+      return `<div class="${s.max === top ? 'top' : ''}" title="${esc((MODES[s.mode] || MODES.free).title)}">
+        <b>${Math.round(s.max)}</b><i style="height:${Math.max(4, s.max / top * 100)}%"></i>
+        <small>${d.toLocaleDateString('nl-NL', { day: 'numeric', month: 'numeric' })}</small></div>`;
+    }).join('') : '<span class="empty">Nog geen sessies voor deze speler.</span>';
+
+    // Ranglijst per onderdeel tussen de spelers op dit toestel.
+    const board = state.board || 'free';
+    ui.boardSeg.innerHTML = BOARDS.map(([k, label]) => `<button data-board="${k}" class="${k === board ? 'on' : ''}">${label}</button>`).join('');
+    const rows = players.list.map(p => ({ p, v: bestScores(p.id)[board] })).filter(r => r.v !== undefined).sort((a, b) => b.v - a.v);
+    const unit = (MODES[board] || MODES.free).unit;
+    ui.leaderboard.innerHTML = rows.length ? rows.map((r, i) =>
+      barRow(`${i + 1}.`, r.v, rows[0].v, esc(r.p.name), i === 0, unit)).join('')
+      : '<li class="empty">Nog geen scores. Doe een training om op de ranglijst te komen.</li>';
+    renderSessions();
+  }
+
+  /* ---------- Weergaven (Live / Training / Overzicht) ---------- */
+
+  function showView() {
+    const name = (location.hash || '#live').slice(1);
+    const view = ['live', 'training', 'overzicht'].includes(name) ? name : 'live';
+    ['live', 'training', 'overzicht'].forEach(v => $('view-' + v).classList.toggle('hidden', v !== view));
+    document.querySelectorAll('.tabs a').forEach(a => a.classList.toggle('on', a.dataset.view === view));
+    if (view === 'training') renderModes();
+    if (view === 'overzicht') renderDashboard();
+    if (view === 'live') requestAnimationFrame(drawOverlay);
   }
 
   /* ---------- Overlay ---------- */
@@ -751,6 +1013,23 @@
       }
     }
 
+    // Stuitpunten van de laatste slagen op de tafel in beeld.
+    if (state.calibration) {
+      const { p1, p2 } = state.calibration;
+      analyzer.shots.slice(-6).forEach((s, i, arr) => {
+        if (!s.metrics) return;
+        s.metrics.bounces.forEach(b => {
+          if (!b.onTable) return;
+          const f = b.s / s.metrics.length;
+          const [x, y] = S({ x: p1.x + (p2.x - p1.x) * f, y: p1.y + (p2.y - p1.y) * f });
+          octx.globalAlpha = 0.35 + 0.65 * (i + 1) / arr.length;
+          octx.fillStyle = ZONE_COLOR[b.zone];
+          octx.beginPath(); octx.ellipse(x, y, 9, 4, 0, 0, Math.PI * 2); octx.fill();
+          octx.globalAlpha = 1;
+        });
+      });
+    }
+
     // Spoor van de bal: vervagende oranje staart
     const tr = state.trail;
     if (tr.length) {
@@ -785,10 +1064,61 @@
   const resizeObs = new ResizeObserver(drawOverlay);
   resizeObs.observe(overlay);
 
+  // Tabbladen en trainingen
+  window.addEventListener('hashchange', showView);
+  ui.sideSeg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-side]');
+    if (!b) return;
+    ui.sideSeg.dataset.side = b.dataset.side;
+    saveSettings();
+    renderModes();
+  });
+  ui.modeList.addEventListener('click', e => {
+    const z = e.target.closest('button[data-zone]');
+    if (z) { state.targetZone = z.dataset.zone; saveSettings(); renderModes(); return; }
+    const st = e.target.closest('button[data-start]');
+    if (st) startTraining(st.dataset.start);
+  });
+  ui.btnEndTraining.addEventListener('click', () => finishTraining(false));
+  ui.btnAgain.addEventListener('click', () => {
+    ui.resultSheet.classList.add('hidden');
+    if (state.lastTraining) startTraining(state.lastTraining.mode);
+  });
+  ui.btnToOverview.addEventListener('click', () => { ui.resultSheet.classList.add('hidden'); location.hash = '#overzicht'; });
+  ui.btnCloseResult.addEventListener('click', () => ui.resultSheet.classList.add('hidden'));
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') ui.resultSheet.classList.add('hidden'); });
+
+  // Spelers
+  ui.playerSelect.addEventListener('change', () => {
+    const p = loadPlayers();
+    p.current = ui.playerSelect.value;
+    store.set(PLAYERS_KEY, p);
+    renderDashboard();
+  });
+  ui.playerForm.addEventListener('submit', e => {
+    e.preventDefault();
+    const name = ui.playerName.value.trim().slice(0, 24);
+    if (!name) return;
+    const p = loadPlayers();
+    const id = 'p' + Date.now().toString(36);
+    p.list.push({ id, name });
+    p.current = id;
+    store.set(PLAYERS_KEY, p);
+    ui.playerName.value = '';
+    renderDashboard();
+    toast(`${name} toegevoegd en gekozen.`, 2500);
+  });
+  ui.boardSeg.addEventListener('click', e => {
+    const b = e.target.closest('button[data-board]');
+    if (b) { state.board = b.dataset.board; renderDashboard(); }
+  });
+
   loadSettings();
   setGauge(0, 0);
   renderShots();
-  renderSessions();
+  renderLastShot(null);
+  renderPlacement();
+  showView();
 
   if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});

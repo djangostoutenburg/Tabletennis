@@ -1,6 +1,6 @@
-# 🏓 TT Speed – tafeltennis snelheidsmeter
+# 🏓 TT Speed – tafeltennis trainingsapp
 
-Een web-app die met de camera van je telefoon (of een opgenomen video) de **balsnelheid** van je tafeltennisslagen meet in km/u.
+Een web-app die met de camera van je telefoon (of een opgenomen video) per slag de **balsnelheid**, het **stuitpunt** op de tafel en de **hoogte boven het net** meet. Met trainingen, records en een ranglijst.
 Werkt in de browser, zonder installatie. Je kunt hem ook als app op je beginscherm zetten (PWA).
 
 **Live:** https://djangostoutenburg.github.io/Tabletennis/
@@ -15,7 +15,32 @@ Geen tafel bij de hand? Tik op **Demo**: een gesimuleerde bal laat zien hoe de m
 3. **Kalibreren** – tik op twee punten met een bekende afstand. Standaard: de twee uiteinden van de tafel (274 cm). Pas de afstand aan bij *Instellingen* als je iets anders gebruikt (bijv. de breedte: 152,5 cm).
 4. Tik op **Meten** en speel!
 
-De app toont de actuele snelheid, de piek per slag, je hoogste en gemiddelde snelheid en het aantal slagen. Een slag eindigt als de bal van richting wisselt of uit beeld gaat. Sessies worden lokaal op je toestel bewaard.
+De app toont de actuele snelheid, de piek per slag, je hoogste en gemiddelde snelheid en het aantal slagen. Een slag eindigt als de bal van richting wisselt of uit beeld gaat.
+
+### Per slag
+
+- **Snelheid** (km/u)
+- **Stuit**: waar de bal op de tafel komt, in zones per helft: *kort* (tot 50 cm achter het net), *halflang*, of *lang* (de laatste 37 cm bij de achterlijn). Het zijaanzicht toont de baan en alle stuitpunten, en de stippen staan ook op de tafel in beeld.
+- **Over het net**: hoeveel cm de onderkant van de bal boven het net ging.
+- **Hoogste punt** van de boog boven de tafel.
+
+Spin meet de app niet: dat zie je aan een gewone bal niet op een telefooncamera.
+
+### Trainingen (tabblad *Training*)
+
+| Training | Wat | Score |
+|---|---|---|
+| Vrij spelen | gewoon spelen, alles wordt gemeten | topsnelheid |
+| Service-training | 15 services; goed = eerst eigen helft, dan andere helft | % goed |
+| Plaatsing | 20 ballen naar een gekozen zone (kort/halflang/lang) | % raak |
+| Snelheidstest | 10 slagen zo hard mogelijk | gemiddelde topsnelheid |
+| Doelsnelheid (spel) | sla de gevraagde snelheid; ±3 km/u = 3 punten, ±6 = 1 | punten (max 30) |
+
+Alleen slagen die van jou af gaan tellen mee (kies of je links of rechts in beeld staat), dus terugballen van een partner of robot niet.
+
+### Overzicht
+
+Spelers toevoegen en wisselen, records per onderdeel, een voortgangsgrafiek van je topsnelheid en een ranglijst van de spelers op dit toestel. Alles blijft lokaal op je toestel.
 
 ## Tips voor een goede meting
 
@@ -71,6 +96,8 @@ node tests/e2e.js /tmp/test.webm           # app in Chromium laten meten
 python3 tests/make_realistic.py /tmp/r.webm 30 oranje  # realistische testvideo (+ r.json met echte snelheden)
 node tests/e2e_real.js /tmp/r.webm         # meten en vergelijken (fout ≤ 10%)
 node tests/e2e_rotate.js                   # telefoon draaien tijdens het meten (nagebootste camera)
+python3 tests/make_rally.py /tmp/rally.webm 60  # rally met echte natuurkunde (+ rally.json)
+node tests/e2e_rally.js /tmp/rally.webm    # stuitpunten, zones, hoogte over het net en snelheid vergelijken
 ```
 
 ## Bestanden
@@ -78,13 +105,13 @@ node tests/e2e_rotate.js                   # telefoon draaien tijdens het meten 
 | Bestand | Inhoud |
 |---|---|
 | `index.html`, `style.css` | Interface |
-| `app.js` | Camera, kalibratie, meetlus, weergave, sessies |
-| `tracker.js` | `BallDetector` (kandidaten), `BallTracker` (sporen volgen) en `SpeedAnalyzer` (snelheid + slagen) |
+| `app.js` | Camera, kalibratie, meetlus, weergave, tabbladen, spelers, records |
+| `modes.js` | Trainingen en scores |
+| `tracker.js` | `BallDetector` (kandidaten), `BallTracker` (sporen volgen) en `SpeedAnalyzer` (snelheid + slagen), `analyzeShot` (stuitpunten, zone, hoogte over het net) |
 | `sw.js`, `manifest.json`, `icon.svg` | PWA / offline |
 
 ## Ideeën voor later
 
 - Snelheid in 3D met twee camera's of tafelhoeken-kalibratie (homografie)
-- Spin-detectie
 - Automatische tafelherkenning voor kalibratie
-- Grafieken per sessie, records, delen
+- Resultaten delen

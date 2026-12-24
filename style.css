@@ -180,6 +180,113 @@ input[type=checkbox] { width: 22px; height: 22px; min-height: 0; accent-color: v
   padding: 12px 16px; border-radius: 14px; box-shadow: 0 10px 30px rgba(0, 0, 0, .5);
 }
 
+/* Tabbladen */
+.bar { flex-wrap: wrap; }
+.tabs { display: flex; gap: 4px; background: var(--panel); padding: 4px; border-radius: 999px; margin-right: auto; margin-left: 8px; }
+.tabs a {
+  color: var(--muted); text-decoration: none; font-weight: 600; font-size: 14px;
+  padding: 9px 16px; border-radius: 999px; min-height: 40px; display: flex; align-items: center;
+}
+.tabs a.on { background: var(--raise); color: var(--ink); }
+.tabs a:focus-visible { outline: 2px solid var(--table-hi); outline-offset: 2px; }
+@media (max-width: 600px) {
+  .tabs { order: 3; width: 100%; margin: 4px 0 0; }
+  .tabs a { flex: 1; justify-content: center; padding: 8px; }
+}
+.view { display: grid; gap: 16px; }
+
+/* Trainingsbalk */
+.banner {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
+  background: var(--table); border-radius: var(--r); padding: 10px 12px 10px 16px;
+}
+.banner b { display: block; font: 700 20px/1.1 var(--num); }
+.banner span { font-size: 13px; color: #dfe6ff; }
+.banner p { margin: 0; font-weight: 600; font-size: 15px; }
+.banner p.ok { color: #b9ffd9; }
+.banner p.bad { color: #ffd1c2; }
+.banner button { min-height: 44px; flex-direction: row; background: rgba(0, 0, 0, .2); }
+@media (max-width: 600px) {
+  .banner { grid-template-columns: minmax(0, 1fr) auto; }
+  .banner p { grid-column: 1 / -1; grid-row: 2; }
+}
+
+/* Laatste slag */
+.last { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-bottom: 12px; }
+@media (max-width: 520px) { .last { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.last div { background: var(--raise); border-radius: 12px; padding: 8px 10px; }
+.last span { display: block; font-size: 13px; color: var(--muted); }
+.last b { font: 700 28px/1.1 var(--num); font-variant-numeric: tabular-nums; margin-right: 4px; }
+.last small { display: block; font-size: 13px; color: var(--muted); }
+.place { width: 100%; height: auto; display: block; }
+.place text { fill: var(--muted); font: 500 30px Inter, system-ui, sans-serif; stroke: none; }
+.zones { display: grid; gap: 6px; margin-top: 8px; }
+.zones div { display: grid; grid-template-columns: 6.5em minmax(0, 1fr) 2.5em; gap: 10px; align-items: center; font-size: 14px; }
+.zones .track { height: 10px; background: var(--raise); border-radius: 99px; overflow: hidden; }
+.zones .track i { display: block; height: 100%; border-radius: 99px; }
+.zones b { text-align: right; font-variant-numeric: tabular-nums; }
+.z-kort { --z: #ffd166; }
+.z-halflang { --z: #3a6cf0; }
+.z-lang { --z: #ff5a1f; }
+.zones .track i, .dot { background: var(--z); }
+.zones .name::before { content: ""; display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--z); margin-right: 8px; }
+
+/* Training kiezen */
+.intro-panel p { margin: 0 0 12px; color: var(--muted); max-width: 70ch; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { flex-direction: row; min-height: 44px; padding: 8px 14px; background: var(--raise); }
+.seg button.on { background: var(--table); }
+.seg.small button { min-height: 40px; font-size: 13px; padding: 6px 12px; }
+.modes { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+.mode { background: var(--panel); border-radius: var(--r); padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.mode h3 { margin: 0; font: 700 26px/1.05 var(--num); }
+.mode p { margin: 0; color: var(--muted); font-size: 15px; flex: 1; }
+.mode .best { font-size: 14px; }
+.mode .best b { font: 700 20px var(--num); color: var(--ball); }
+.mode button.go { flex-direction: row; min-height: 48px; }
+
+/* Overzicht */
+.player-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; justify-content: space-between; }
+.player-row label { display: flex; flex-direction: column; gap: 6px; font-size: 14px; font-weight: 500; }
+.add-player { display: flex; gap: 8px; }
+.add-player button { flex-direction: row; min-height: 44px; }
+.records { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.records div { background: var(--panel); border-radius: var(--r); padding: 14px 16px; }
+.records span { display: block; font-size: 13px; color: var(--muted); }
+.records b { font: 700 36px/1.1 var(--num); font-variant-numeric: tabular-nums; }
+.records small { color: var(--muted); font-size: 13px; margin-left: 4px; }
+.records .top b { color: var(--ball); }
+.chart { display: flex; align-items: end; gap: 6px; height: 180px; padding-top: 24px; }
+.chart div { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: end; height: 100%; gap: 4px; }
+.chart i { display: block; width: 100%; max-width: 40px; border-radius: 6px 6px 2px 2px; background: var(--table-hi); }
+.chart .top i { background: var(--ball); }
+.chart b { font: 700 15px var(--num); }
+.chart small { font-size: 12px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 600px) {
+  .chart { gap: 4px; }
+  .chart div:nth-child(even):not(:last-child) small { visibility: hidden; }
+  .chart b { font-size: 13px; }
+}
+.chart .empty { color: var(--muted); align-self: center; }
+
+/* Resultaatkaart */
+.sheet {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px;
+  background: rgba(6, 8, 12, .72);
+}
+.sheet-card {
+  width: min(440px, 100%); background: var(--panel); border-radius: 24px; padding: 24px;
+  display: grid; gap: 10px; text-align: center; box-shadow: 0 20px 60px rgba(0, 0, 0, .6);
+}
+.sheet-kicker { color: var(--muted); font-size: 14px; }
+.sheet-card h2 { margin: 0; font: 700 34px/1.05 var(--num); }
+.sheet-score b { font: 700 88px/1 var(--num); color: var(--ball); font-variant-numeric: tabular-nums; }
+.sheet-score span { font-size: 18px; color: var(--muted); margin-left: 6px; }
+.sheet-badge { margin: 0 auto; background: var(--ball); color: #fff; font-weight: 600; padding: 6px 14px; border-radius: 999px; font-size: 14px; }
+.sheet-card ul { list-style: none; margin: 0; padding: 0; color: var(--muted); display: grid; gap: 4px; }
+.sheet-actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 8px; }
+.sheet-actions button { min-height: 48px; flex-direction: row; }
+
 /* Staand camerabeeld (telefoon rechtop): niet hoger dan het scherm toelaat. */
 .stage.tall { max-height: 46svh; }
 

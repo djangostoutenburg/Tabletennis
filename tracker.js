@@ -397,8 +397,9 @@
         }
 
         this.velocity = { vx, vy };
-        if (!this.current.length) this.start = this.last;
+        if (!this.current.length) { this.start = this.last; this.pts = [this.last]; }
         this.current.push(kmh);
+        this.pts.push({ x: pos.x, y: pos.y, t });
         this.distance += Math.hypot(dx, dy);
         this.recent.push(kmh);
         if (this.recent.length > 3) this.recent.shift();
@@ -418,6 +419,8 @@
 
     _finishShot() {
       const speeds = this.current, distance = this.distance, start = this.start, end = this.last;
+      const points = this.pts || [];
+      this.pts = [];
       this.current = [];
       this.distance = 0;
       this.start = null;
@@ -438,6 +441,7 @@
         distance,
         direction: this.velocity && this.velocity.vx < 0 ? 'links' : 'rechts',
         time: Date.now(),
+        points,               // baan van de bal (m, beeldcoördinaten), voor plaatsing en hoogte
       };
       this.shots.push(shot);
       return shot;
@@ -458,6 +462,83 @@
     }
   }
 
+  /*
+   * Plaatsing en hoogte van één slag, gezien vanaf de zijkant van de tafel.
+   * table = { p1, p2 }: de twee tafeluiteinden op het tafelblad (m, beeldcoördinaten),
+   * zoals bij het kalibreren aangetikt. Vanaf de zijkant zie je de lengte van de
+   * tafel en de hoogte, niet hoe ver links/rechts de bal over de breedte gaat.
+   * Geeft: stuitpunten (afstand tot het net, zone, helft), hoogte boven het net
+   * en hoogste punt van de boog.
+   */
+  const NET_HEIGHT_M = 0.1525;
+  const BALL_RADIUS_M = 0.02;
+
+  function analyzeShot(points, table) {
+    if (!points || points.length < 3 || !table) return null;
+    const { p1, p2 } = table;
+    const L = Math.hypot(p2.x - p1.x, p2.y - p1.y);
+    if (!(L > 0)) return null;
+    const ux = (p2.x - p1.x) / L, uy = (p2.y - p1.y) / L;
+    let nx = uy, ny = -ux;            // loodrecht op de tafel...
+    if (ny > 0) { nx = -nx; ny = -ny; } // ...en naar boven (beeld-y loopt omlaag)
+    const P = points.map(p => ({
+      s: (p.x - p1.x) * ux + (p.y - p1.y) * uy,   // positie langs de tafel (0..L)
+      h: (p.x - p1.x) * nx + (p.y - p1.y) * ny,   // hoogte van het balmidden boven het blad
+      t: p.t,
+    }));
+    const half = L / 2;
+    const towardsP2 = P[P.length - 1].s > P[0].s;
+    const startSide = towardsP2 ? 1 : 2;          // helft waar de slag begint (1 = kant p1)
+
+    // Stuit: laagste stuk van de baan dicht bij het blad (één punt, of twee
+    // even lage punten rond het stuitmoment), met dalen ervoor en stijgen erna.
+    const bounces = [];
+    for (let i = 1; i < P.length - 1; i++) {
+      const b = P[i];
+      if (b.h > 0.16 || b.h > P[i - 1].h) continue;
+      if (P[i + 1].h < b.h - 0.012) continue;      // daalt nog verder: stuit komt later
+      let j = i;                                   // einde van een eventueel plateau
+      while (j + 1 < P.length && Math.abs(P[j + 1].h - b.h) < 0.012 && j - i < 2) j++;
+      if (j + 1 >= P.length) break;
+      const before = Math.max(...P.slice(Math.max(0, i - 2), i).map(p => p.h));
+      const after = Math.max(...P.slice(j + 1, j + 3).map(p => p.h));
+      if (before - b.h < 0.01 || after - P[j].h < 0.01) continue;
+      const lo = Math.min(...P.slice(i, j + 1).map(p => p.h));
+      if (P.slice(i, j + 1).some(p => p.h > lo + 0.012)) continue;
+      // Stuitmoment: waar de inkomende en uitgaande lijn de stuithoogte raken.
+      const a = P[i - 1], c = P[j + 1];
+      const vIn = (b.h - a.h) / (b.t - a.t), vOut = (c.h - P[j].h) / (c.t - P[j].t);
+      let tb = (b.t + P[j].t) / 2;
+      if (vIn < 0 && vOut > 0) {
+        const tIn = b.t + (BALL_RADIUS_M - b.h) / vIn;
+        const tOut = P[j].t + (BALL_RADIUS_M - P[j].h) / vOut;
+        tb = Math.min(c.t, Math.max(a.t, (tIn + tOut) / 2));
+      }
+      const vs = (c.s - a.s) / (c.t - a.t);
+      const sb = a.s + vs * (tb - a.t);
+      const sideNum = sb < half ? 1 : 2;
+      const fromNet = Math.abs(sb - half);
+      const zone = fromNet < 0.5 ? 'kort' : fromNet > 1.0 ? 'lang' : 'halflang';
+      bounces.push({ s: sb, fromNet, side: sideNum === startSide ? 'eigen' : 'over', zone, onTable: sb >= -0.02 && sb <= L + 0.02 });
+      i = j + 1; // niet twee keer dezelfde stuit
+    }
+
+    // Hoogte boven het net: balonderkant t.o.v. de netrand bij het passeren.
+    let net = null;
+    for (let i = 1; i < P.length; i++) {
+      const a = P[i - 1], b = P[i];
+      if ((a.s - half) * (b.s - half) <= 0 && a.s !== b.s) {
+        const f = (half - a.s) / (b.s - a.s);
+        const h = a.h + f * (b.h - a.h);
+        net = { clearance: h - BALL_RADIUS_M - NET_HEIGHT_M };
+        break;
+      }
+    }
+    const maxHeight = Math.max(...P.map(p => p.h)) - BALL_RADIUS_M;
+    const over = bounces.find(b => b.side === 'over' && b.onTable) || null;
+    return { bounces, net, maxHeight, landing: over, startSide, length: L, path: P.map(p => ({ s: p.s, h: p.h })) };
+  }
+
   function median(arr) {
     if (!arr.length) return 0;
     const s = [...arr].sort((a, b) => a - b);
@@ -465,7 +546,7 @@
     return s.length % 2 ? s[m] : (s[m - 1] + s[m]) / 2;
   }
 
-  const api = { BallDetector, BallTracker, SpeedAnalyzer, median, BALL_DIAMETER_M };
+  const api = { BallDetector, BallTracker, SpeedAnalyzer, analyzeShot, median, BALL_DIAMETER_M, NET_HEIGHT_M };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else Object.assign(global, api);
 })(typeof window !== 'undefined' ? window : globalThis);
