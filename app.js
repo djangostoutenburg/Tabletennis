@@ -1,6 +1,6 @@
 /* TT Speed – app-logica: bron (camera/video/demo), kalibratie, meetlus en weergave. */
 {
-  const PROC_WIDTH = 320;   // breedte van het verkleinde analysebeeld
+  const PROC_WIDTH = 480;   // breedte van het verkleinde analysebeeld
   const GAUGE_MAX = 120;    // km/u aan het einde van de meter-ring
 
   const $ = id => document.getElementById(id);
@@ -14,10 +14,11 @@
   ['status', 'placeholder', 'stage', 'hudSpeed', 'hudLabel', 'calibHint', 'gaugeFill', 'gaugePeak',
    'btnCamera', 'fileInput', 'btnDemo', 'btnCalibrate', 'btnMeasure', 'btnReset', 'measureIcon', 'measureText',
    'statMax', 'statAvg', 'statShots', 'shotList', 'sessionList', 'calibInfo', 'toast',
-   'setColor', 'setDistance', 'setSensitivity', 'setSlowmo', 'setPlayback', 'setDebug'].forEach(id => { ui[id] = $(id); });
+   'setColor', 'setDistance', 'setSensitivity', 'setSlowmo', 'setPlayback', 'setDebug', 'setCamera', 'setSpeak'].forEach(id => { ui[id] = $(id); });
 
   const detector = new BallDetector();
   const analyzer = new SpeedAnalyzer();
+  const tracker = new BallTracker();
 
   const state = {
     source: null,        // 'camera' | 'file' | 'demo'
@@ -29,6 +30,12 @@
     calibration: null,   // { p1, p2, distanceCm, videoW, videoH }
     trail: [],
     lastFrameTime: null,
+    clock: null,         // tijdbron voor live beeld: 'capture' | 'media' | 'now'
+    lastMedia: null,
+    minDelta: Infinity,  // kortste tijd tussen twee videoframes (= echte framerate)
+    drops: [],
+    wakeLock: null,
+    lastSpoken: 0,
     loopActive: false,
     lastSpeedAt: 0,
     savedCount: 0,
@@ -52,6 +59,8 @@
     if (s.sensitivity) ui.setSensitivity.value = s.sensitivity;
     if (s.slowmo) ui.setSlowmo.value = s.slowmo;
     ui.setDebug.checked = !!s.debug;
+    ui.setSpeak.checked = !!s.speak;
+    if (s.playback) ui.setPlayback.value = s.playback;
     applySettings();
   }
 
@@ -59,13 +68,14 @@
     store.set(SETTINGS_KEY, {
       color: ui.setColor.value, distance: ui.setDistance.value,
       sensitivity: ui.setSensitivity.value, slowmo: ui.setSlowmo.value, debug: ui.setDebug.checked,
+      speak: ui.setSpeak.checked, playback: ui.setPlayback.value, camera: ui.setCamera.value,
     });
   }
 
   function applySettings() {
     detector.color = ui.setColor.value;
     detector.sensitivity = Number(ui.setSensitivity.value);
-    video.playbackRate = Number(ui.setPlayback.value);
+    if (state.source === 'file' && ui.setPlayback.value !== 'auto') video.playbackRate = Number(ui.setPlayback.value);
     if (state.calibration && state.source !== 'demo') {
       state.calibration.distanceCm = Number(ui.setDistance.value) || state.calibration.distanceCm;
       store.set(CALIB_KEY, state.calibration);
@@ -73,7 +83,7 @@
     updateCalibInfo();
   }
 
-  ['setColor', 'setDistance', 'setSensitivity', 'setSlowmo', 'setPlayback', 'setDebug'].forEach(k => {
+  ['setColor', 'setDistance', 'setSensitivity', 'setSlowmo', 'setPlayback', 'setDebug', 'setSpeak'].forEach(k => {
     ui[k].addEventListener('change', () => { applySettings(); saveSettings(); });
   });
 
@@ -87,23 +97,37 @@
 
   /* ---------- Bronnen ---------- */
 
-  async function startCamera() {
+  async function startCamera(deviceIdArg) {
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
       toast('Camera niet beschikbaar. Open de app via https, of gebruik Video of Demo.');
       return;
     }
     stopSource();
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 120 } },
-      });
+      const saved = (store.get(SETTINGS_KEY) || {}).camera;
+      const deviceId = deviceIdArg || ui.setCamera.value || saved;
+      const base = { width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 60 } };
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          audio: false,
+          video: deviceId ? { ...base, deviceId: { exact: deviceId } } : { ...base, facingMode: { ideal: 'environment' } },
+        });
+      } catch (e) {
+        if (!deviceId || e.name !== 'OverconstrainedError' && e.name !== 'NotFoundError') throw e;
+        stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { ...base, facingMode: { ideal: 'environment' } } });
+      }
       state.stream = stream;
       state.source = 'camera';
       video.srcObject = stream;
       await video.play();
-      const fps = stream.getVideoTracks()[0].getSettings().frameRate;
+      const track = stream.getVideoTracks()[0];
+      const fps = track.getSettings().frameRate;
       onSourceReady('Camera' + (fps ? ` · ${Math.round(fps)} fps` : ''));
+      listCameras(track.getSettings().deviceId);
+      if (fps && fps < 50) {
+        toast(`Deze camera filmt op ${Math.round(fps)} fps. Snelle ballen worden dan wazig. Voor harde slagen: film in slow-motion en open de video.`, 7000);
+      }
     } catch (err) {
       console.error(err);
       const blocked = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
@@ -113,6 +137,20 @@
     }
   }
 
+  async function listCameras(activeId) {
+    try {
+      const cams = (await navigator.mediaDevices.enumerateDevices()).filter(d => d.kind === 'videoinput');
+      ui.setCamera.innerHTML = cams.map((c, i) => {
+        const o = document.createElement('option');
+        o.value = c.deviceId;
+        o.textContent = c.label || `Camera ${i + 1}`;
+        o.selected = c.deviceId === activeId;
+        return o.outerHTML;
+      }).join('');
+      ui.setCamera.disabled = cams.length < 2;
+    } catch (e) { /* negeren */ }
+  }
+
   function openFile(file) {
     if (!file) return;
     stopSource();
@@ -120,7 +158,7 @@
     video.src = URL.createObjectURL(file);
     video.loop = false;
     video.onloadeddata = () => {
-      video.playbackRate = Number(ui.setPlayback.value);
+      video.playbackRate = ui.setPlayback.value === 'auto' ? 0.25 : Number(ui.setPlayback.value);
       video.pause();
       onSourceReady('Video · ' + file.name);
     };
@@ -208,6 +246,10 @@
     proc.width = PROC_WIDTH;
     proc.height = Math.round(PROC_WIDTH * video.videoHeight / video.videoWidth);
     detector.reset();
+    state.clock = null;
+    state.lastMedia = null;
+    state.minDelta = Infinity;
+    state.drops = [];
     const c = store.get(CALIB_KEY);
     state.calibration = c && c.videoW === video.videoWidth && c.videoH === video.videoHeight ? c : null;
     updateCalibInfo();
@@ -275,19 +317,39 @@
     ui.measureText.textContent = state.measuring ? 'Stop' : 'Meten';
     if (state.measuring) {
       detector.reset();
+      tracker.reset();
       analyzer.last = null;
       analyzer.velocity = null;
       state.lastFrameTime = null;
+      state.drops = [];
+      keepAwake(true);
       ui.hudLabel.textContent = 'Meten…';
       if (state.source === 'file') video.play();
     } else {
       const shot = analyzer.flush();
       if (shot) onShot(shot);
       ui.hudLabel.textContent = 'Gepauzeerd';
+      keepAwake(false);
       if (state.source === 'file') video.pause();
       saveSession();
     }
   }
+
+  /* Scherm aan houden terwijl de telefoon op het statief staat te meten. */
+  async function keepAwake(on) {
+    try {
+      if (on && !state.wakeLock && navigator.wakeLock) {
+        state.wakeLock = await navigator.wakeLock.request('screen');
+        state.wakeLock.addEventListener('release', () => { state.wakeLock = null; });
+      } else if (!on && state.wakeLock) {
+        await state.wakeLock.release();
+        state.wakeLock = null;
+      }
+    } catch (e) { /* niet ondersteund of geweigerd */ }
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && state.measuring) keepAwake(true);
+  });
 
   function resetSession() {
     if (state.measuring) toggleMeasure();
@@ -308,13 +370,57 @@
     const next = () => hasRVFC ? video.requestVideoFrameCallback(step) : requestAnimationFrame(() => step());
     const step = (now, meta) => {
       if (!state.source) { state.loopActive = false; return; }
-      let t = meta && typeof meta.mediaTime === 'number' ? meta.mediaTime
-        : state.source === 'file' ? video.currentTime : performance.now() / 1000;
-      if (state.source === 'file') t /= Math.max(1, Number(ui.setSlowmo.value) || 1);
-      processFrame(t);
+      const t = frameTime(now, meta);
+      if (t !== null) processFrame(t);
       next();
     };
     next();
+  }
+
+  /*
+   * Tijdstip van het frame in seconden. Voor video's is dat de tijd in het
+   * bestand (exact). Live gebruiken we het opnamemoment als de browser dat
+   * geeft, anders de mediatijd als die oploopt, anders de klok. De keuze wordt
+   * één keer per bron gemaakt zodat klokken nooit door elkaar lopen.
+   */
+  function frameTime(now, meta) {
+    if (state.source === 'file') {
+      const raw = meta ? meta.mediaTime : video.currentTime;
+      trackDrops(raw);
+      return raw / Math.max(1, Number(ui.setSlowmo.value) || 1);
+    }
+    const nowS = (typeof now === 'number' ? now : performance.now()) / 1000;
+    if (!meta) return nowS;
+    if (!state.clock) {
+      if (typeof meta.captureTime === 'number' && meta.captureTime > 0) state.clock = 'capture';
+      else if (state.lastMedia !== null && meta.mediaTime > state.lastMedia) state.clock = 'media';
+      else if (state.lastMedia !== null) state.clock = 'now';
+      state.lastMedia = meta.mediaTime;
+      if (!state.clock) return nowS;
+    }
+    if (state.clock === 'capture') return meta.captureTime / 1000;
+    if (state.clock === 'media') return meta.mediaTime;
+    return nowS;
+  }
+
+  /*
+   * Video's met hoge framerate (slow-motion) kan de browser op 1× niet frame
+   * voor frame tonen. Merken we dat er frames wegvallen, dan halveren we de
+   * afspeelsnelheid (bij "Automatisch"), zodat elk frame geanalyseerd wordt.
+   */
+  function trackDrops(raw) {
+    if (!state.measuring || state.lastMedia === null || raw <= state.lastMedia) { state.lastMedia = raw; return; }
+    const d = raw - state.lastMedia;
+    state.lastMedia = raw;
+    if (d < state.minDelta) state.minDelta = d;
+    state.drops.push(d > state.minDelta * 1.6 ? 1 : 0);
+    if (state.drops.length > 24) state.drops.shift();
+    const dropped = state.drops.reduce((a, b) => a + b, 0);
+    if (ui.setPlayback.value === 'auto' && state.drops.length >= 12 && dropped >= 4 && video.playbackRate > 0.07) {
+      video.playbackRate = Math.max(0.0625, video.playbackRate / 2);
+      state.drops = [];
+      ui.status.textContent = `Video · ${video.playbackRate}× (elk frame wordt geanalyseerd)`;
+    }
   }
 
   function processFrame(t) {
@@ -328,21 +434,27 @@
       pctx.drawImage(video, 0, 0, proc.width, proc.height);
       const img = pctx.getImageData(0, 0, proc.width, proc.height);
 
-      const predM = analyzer.predict(t);
-      const predicted = predM ? { x: predM.x / mpp / scale, y: predM.y / mpp / scale } : null;
-      const det = detector.detect(img, predicted);
+      // 1. Alle blobs die qua kleur, beweging, grootte en vorm een bal kunnen zijn.
+      const ballPx = BALL_DIAMETER_M / (mpp * scale);
+      detector.detect(img, null, ballPx);
+      const k = scale * mpp; // analysepixels → meters
+      const cands = detector.lastCandidates.map(c => ({ x: c.x * k, y: c.y * k }));
+      // 2. Sporen volgen; alleen een spoor dat als vliegende bal beweegt telt.
+      const pts = tracker.step(cands, t);
 
-      let pos = null;
-      if (det) {
-        const vx = det.x * scale, vy = det.y * scale;
-        pos = { x: vx * mpp, y: vy * mpp };
-        state.trail.push({ x: vx, y: vy, t });
-      }
       if (state.trail.length && state.trail[state.trail.length - 1].t > t) state.trail = [];
+      for (const p of pts) {
+        state.trail.push({ x: p.x / mpp, y: p.y / mpp, t: p.t });
+        // 3. Snelheid en slagen.
+        const shot = analyzer.update(p, p.t);
+        if (shot) onShot(shot);
+      }
+      if (!pts.length) {
+        const shot = analyzer.update(null, t);
+        if (shot) onShot(shot);
+      }
       while (state.trail.length && t - state.trail[0].t > 0.6) state.trail.shift();
-
-      const shot = analyzer.update(pos, t);
-      if (shot) onShot(shot);
+      const det = pts.length > 0;
       if (det && analyzer.currentSpeed) {
         const v = analyzer.currentSpeed;
         ui.hudSpeed.textContent = Math.round(v);
@@ -365,7 +477,22 @@
     ui.gaugePeak.setAttribute('stroke-dasharray', peak ? `0 ${Math.max(0, p - 0.8)} 1.6 100` : '0 100');
   }
 
+  function speak(kmh) {
+    if (!ui.setSpeak.checked || !window.speechSynthesis) return;
+    const now = performance.now();
+    if (now - state.lastSpoken < 1200) return; // niet door elkaar praten in een rally
+    state.lastSpoken = now;
+    try {
+      const u = new SpeechSynthesisUtterance(String(Math.round(kmh)));
+      u.lang = 'nl-NL';
+      u.rate = 1.2;
+      speechSynthesis.cancel();
+      speechSynthesis.speak(u);
+    } catch (e) { /* negeren */ }
+  }
+
   function onShot(shot) {
+    speak(shot.peak);
     state.sessionPeak = Math.max(state.sessionPeak, shot.peak);
     ui.hudSpeed.textContent = Math.round(shot.peak);
     setGauge(shot.peak, state.sessionPeak);
@@ -492,10 +619,17 @@
 
     if (ui.setDebug.checked && state.measuring) {
       const scale = video.videoWidth / proc.width;
-      octx.fillStyle = 'rgba(61,220,151,.85)';
-      for (const b of detector.lastBlobs.slice(0, 200)) {
-        const [x, y] = S({ x: b.x * scale, y: b.y * scale });
-        octx.fillRect(x - 2, y - 2, 4, 4);
+      // Grijs = afgekeurd (verkeerde grootte/vorm), groen = mogelijke bal.
+      octx.fillStyle = 'rgba(141,150,168,.7)';
+      for (const bl of detector.lastBlobs.slice(0, 300)) {
+        const [x, y] = S({ x: bl.x * scale, y: bl.y * scale });
+        octx.fillRect(x - 1.5, y - 1.5, 3, 3);
+      }
+      octx.strokeStyle = 'rgba(61,220,151,.95)';
+      octx.lineWidth = 1.5;
+      for (const bl of detector.lastCandidates) {
+        const [x, y] = S({ x: bl.x * scale, y: bl.y * scale });
+        octx.strokeRect(x - 6, y - 6, 12, 12);
       }
     }
 
@@ -517,7 +651,8 @@
 
   /* ---------- Events ---------- */
 
-  ui.btnCamera.addEventListener('click', startCamera);
+  ui.btnCamera.addEventListener('click', () => startCamera());
+  ui.setCamera.addEventListener('change', () => { saveSettings(); if (state.source === 'camera') startCamera(ui.setCamera.value); });
   ui.fileInput.addEventListener('change', e => { openFile(e.target.files[0]); e.target.value = ''; });
   $('btnFile').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.fileInput.click(); } });
   ui.btnDemo.addEventListener('click', startDemo);
@@ -537,5 +672,5 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  window.ttspeed = { state, detector, analyzer };
+  window.ttspeed = { state, detector, tracker, analyzer };
 }

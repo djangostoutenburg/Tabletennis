@@ -3,7 +3,7 @@
 Een web-app die met de camera van je telefoon (of een opgenomen video) de **balsnelheid** van je tafeltennisslagen meet in km/u.
 Werkt in de browser, zonder installatie. Je kunt hem ook als app op je beginscherm zetten (PWA).
 
-**Live:** https://djangostoutenburg.github.io/Tabletennis/ (zodra GitHub Pages aan staat, zie *Online zetten*)
+**Live:** https://djangostoutenburg.github.io/Tabletennis/
 
 ## Hoe gebruik je het?
 
@@ -27,12 +27,23 @@ De app toont de actuele snelheid, de piek per slag, je hoogste en gemiddelde sne
 
 ## Hoe werkt het?
 
-- Elk frame wordt verkleind naar 320 px breed.
-- Pixels die **balkleurig** zijn én **bewogen** hebben ten opzichte van het vorige frame vormen een masker.
-- Daarin worden "blobs" gezocht. De blob die het dichtst bij de voorspelde positie ligt (op basis van de vorige snelheid), is de bal.
-- Afstand tussen frames × kalibratie (meter per pixel) ÷ tijd tussen frames = snelheid. De tijd komt van het videoframe zelf (`requestVideoFrameCallback`), niet van de klok.
+1. **Kandidaten zoeken** – elk frame wordt verkleind naar 480 px breed. Pixels die balkleurig zijn (oranje of wit) én veranderd zijn t.o.v. het vorige frame worden gegroepeerd tot blobs.
+2. **Vorm en grootte** – uit de kalibratie weet de app hoe groot een bal (4 cm) in beeld is. Blobs die te breed zijn (hand, arm, batje, shirt) vallen af. Een snelle bal wordt een veeg: lang maar smal, dat mag.
+3. **Hittekaart** – plekken waar steeds opnieuw beweging is (zwaaiende arm, flikkerend licht) worden genegeerd; een bal vliegt maar één keer langs.
+4. **Sporen volgen** – alle kandidaten worden tegelijk gevolgd. Alleen een spoor dat zich als vliegende bal gedraagt (snel, één richting, rechtlijnig, ≥ 15 cm) telt als bal.
+5. **Snelheid** – afstand × kalibratie ÷ tijd tussen frames. De tijd komt van het videoframe zelf (`requestVideoFrameCallback`), niet van de klok. Een slag eindigt bij een richtingwissel, een ander spoor of als de bal verdwijnt.
 
-**Beperking:** de meting is 2D. Ballen die naar de camera toe of van de camera af bewegen, worden te laag gemeten. Daarom is een camera aan de zijkant (loodrecht op de tafel) belangrijk.
+Extra's voor echt gebruik: het scherm blijft aan tijdens het meten (Wake Lock), je kunt de snelheid laten **uitspreken** na elke slag, kiezen welke camera (lens) je gebruikt, en bij video's verlaagt de app automatisch de afspeelsnelheid als er frames wegvallen.
+
+**Beperking:** de meting is 2D. Ballen die naar de camera toe of van de camera af bewegen, worden te laag gemeten. Daarom is een camera aan de zijkant (loodrecht op de tafel) belangrijk. Bij 30 fps zie je een bal van 75+ km/u maar 3–4 frames; 60 fps of slow-motion is nauwkeuriger.
+
+### Gemeten nauwkeurigheid (testvideo's met onscherpte, ruis, compressie en storende bewegingen)
+
+| Video | 35 km/u | 56 km/u | 78 km/u | 47 km/u |
+|---|---|---|---|---|
+| 30 fps, oranje | −0,1% | −1,2% | +7,1% | −0,4% |
+| 60 fps, oranje | 0,0% | −0,9% | −0,7% | −0,4% |
+| 60 fps, wit | 0,0% | −0,2% | −1,6% | −1,1% |
 
 ## Lokaal draaien
 
@@ -55,6 +66,8 @@ python3 -m http.server 8000
 node tests/tracker.test.js                 # unit tests (detectie + snelheid)
 python3 tests/make_video.py /tmp/test.webm # synthetische testvideo maken
 node tests/e2e.js /tmp/test.webm           # app in Chromium laten meten
+python3 tests/make_realistic.py /tmp/r.webm 30 oranje  # realistische testvideo (+ r.json met echte snelheden)
+node tests/e2e_real.js /tmp/r.webm         # meten en vergelijken (fout ≤ 10%)
 ```
 
 ## Bestanden
@@ -63,7 +76,7 @@ node tests/e2e.js /tmp/test.webm           # app in Chromium laten meten
 |---|---|
 | `index.html`, `style.css` | Interface |
 | `app.js` | Camera, kalibratie, meetlus, weergave, sessies |
-| `tracker.js` | `BallDetector` (baldetectie) en `SpeedAnalyzer` (snelheid + slagen) |
+| `tracker.js` | `BallDetector` (kandidaten), `BallTracker` (sporen volgen) en `SpeedAnalyzer` (snelheid + slagen) |
 | `sw.js`, `manifest.json`, `icon.svg` | PWA / offline |
 
 ## Ideeën voor later

@@ -1,6 +1,6 @@
 // Run: node tests/tracker.test.js
 const assert = require('assert');
-const { BallDetector, SpeedAnalyzer } = require('../tracker.js');
+const { BallDetector, BallTracker, SpeedAnalyzer } = require('../tracker.js');
 
 function frame(w, h, ball) {
   const data = new Uint8ClampedArray(w * h * 4);
@@ -47,6 +47,22 @@ function frame(w, h, ball) {
   a.update({ x: 0.1, y: 0 }, 1 / 60);
   a.update({ x: 50, y: 0 }, 2 / 60); // 10.000+ km/u
   assert.ok(a.current.length === 0 || Math.max(...a.current) < 180, 'uitschieter niet meegeteld');
+}
+
+// 4. BallTracker: trillende storing wordt genegeerd, de vliegende bal gevolgd
+{
+  const tk = new BallTracker();
+  const out = [];
+  for (let k = 0; k < 20; k++) {
+    const t = k / 60;
+    const cands = [
+      { x: 2.9 + 0.03 * Math.sin(k * 1.7), y: 0.6 + 0.02 * Math.cos(k * 2.3) }, // zwaaiende hand (boven de baan)
+    ];
+    if (k >= 5 && k < 15) cands.push({ x: 0.5 + (k - 5) * 0.2, y: 1.2 });     // bal, 12 m/s
+    out.push(...tk.step(cands, t));
+  }
+  assert.ok(out.length >= 8, `bal gevolgd (${out.length} punten)`);
+  assert.ok(out.every(p => p.x < 2.5), 'geen punten van de hand');
 }
 
 console.log('Alle tests geslaagd ✔');

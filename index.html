@@ -129,13 +129,19 @@
           <input type="number" id="setSlowmo" value="1" min="1" max="32" step="1" inputmode="numeric">
           <small>8 voor 240 fps die op 30 fps afspeelt</small>
         </label>
+        <label>Camera
+          <select id="setCamera" disabled><option value="">Start eerst de camera</option></select>
+          <small>Kies op telefoons met meerdere lenzen de hoofdcamera</small>
+        </label>
         <label>Afspeelsnelheid video
           <select id="setPlayback">
+            <option value="auto">Automatisch</option>
             <option value="1">1×</option>
             <option value="0.5">0,5×</option>
             <option value="0.25">0,25×</option>
           </select>
         </label>
+        <label class="check"><input type="checkbox" id="setSpeak"> Snelheid uitspreken na elke slag</label>
         <label class="check"><input type="checkbox" id="setDebug"> Detectie tonen</label>
       </div>
     </details>
