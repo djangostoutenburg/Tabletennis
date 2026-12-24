@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>TT Speed</title>
-  <meta name="claude:search" content="TT Speed is een tafeltennis trainingsapp die met de camera of een video per slag de balsnelheid, het stuitpunt op de tafel en de hoogte boven het net meet. Je kiest trainingen zoals service-training, plaatsing, een snelheidstest en een doelsnelheid-spel, en bekijkt voortgang, records en een ranglijst per speler. Ziet eruit als een tafeltennistafel: tafelblauw met witte belijning, een groot scorebord-cijfer en een oranje bal, met een ingebouwde demo.">
-  <meta name="theme-color" content="#143c94">
+  <meta name="claude:search" content="TT Speed is een tafeltennis trainingsapp die met de camera of een video per slag de balsnelheid, het stuitpunt op de tafel en de hoogte boven het net meet. Je kiest trainingen zoals service-training, plaatsing, een snelheidstest en een doelsnelheid-spel, en bekijkt voortgang, records en een ranglijst per speler. Moderne donkere sportapp in de stijl van een camera-app: een grote ronde meetknop, een groot snelheidsgetal in oranje-rood en een tabbalk onderin, met een ingebouwde demo.">
+  <meta name="theme-color" content="#08090c">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
@@ -13,10 +13,10 @@
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="TT Speed">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,6 +30,13 @@
     <symbol id="i-demo" viewBox="0 0 24 24"><circle cx="17" cy="7" r="3"/><path d="M3 18c4-9 8-11 11-10"/><path d="M2 20h20"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
     <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.6 3.4M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7c1.9 0 3.6-.6 5-1.5"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2M3 3l18 18"/></symbol>
+    <symbol id="i-live" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/></symbol>
+    <symbol id="i-train" viewBox="0 0 24 24"><circle cx="12" cy="13.5" r="7.5"/><path d="M12 9.5v4l2.5 2M10 3h4M19 6l1.5 1.5"/></symbol>
+    <symbol id="i-stats" viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-9"/></symbol>
+    <symbol id="i-bolt" viewBox="0 0 24 24"><path d="M13 2 5 13.5h6L10 22l8-11.5h-6Z"/></symbol>
+    <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></symbol>
+    <symbol id="i-serve" viewBox="0 0 24 24"><circle cx="17.5" cy="5.5" r="2.5"/><path d="M3 20c2-7 6-11 11-12"/><path d="M2 21h20"/></symbol>
+    <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.7 5.6 6.1.9-4.4 4.3 1 6.1L12 17l-5.4 2.9 1-6.1-4.4-4.3 6.1-.9Z"/></symbol>
     <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9 7 7M17 17l2.1 2.1M4.9 19.1 7 17M17 7l2.1-2.1"/></symbol>
   </svg>
 
@@ -42,17 +49,25 @@
       </svg>
       <span>TT Speed</span>
     </div>
-    <nav class="tabs" aria-label="Onderdelen">
-      <a href="#live" data-view="live">Live</a>
-      <a href="#training" data-view="training">Training</a>
-      <a href="#overzicht" data-view="overzicht">Overzicht</a>
-    </nav>
     <span id="status" class="pill">Geen bron</span>
   </header>
+
+  <nav class="tabs" aria-label="Onderdelen">
+    <a href="#live" data-view="live"><svg><use href="#i-live"/></svg><span>Live</span></a>
+    <a href="#training" data-view="training"><svg><use href="#i-train"/></svg><span>Training</span></a>
+    <a href="#overzicht" data-view="overzicht"><svg><use href="#i-stats"/></svg><span>Overzicht</span></a>
+  </nav>
 
   <main>
    <div class="view" id="view-live">
     <section class="hero">
+     <div class="stagecol">
+      <div class="sources" role="group" aria-label="Bron">
+        <button id="btnCamera" data-src="camera"><svg><use href="#i-cam"/></svg><span>Camera</span></button>
+        <label class="btn" for="fileInput" tabindex="0" id="btnFile" data-src="file"><svg><use href="#i-film"/></svg><span>Video</span></label>
+        <input type="file" id="fileInput" accept="video/*" hidden>
+        <button id="btnDemo" data-src="demo"><svg><use href="#i-demo"/></svg><span>Demo</span></button>
+      </div>
       <div class="stage" id="stage">
         <video id="video" playsinline muted></video>
         <canvas id="overlay"></canvas>
@@ -89,6 +104,12 @@
         </div>
       </div>
 
+      <div class="controls" aria-label="Bediening">
+        <button id="btnReset" class="round" aria-label="Reset"><svg><use href="#i-reset"/></svg><span>Reset</span></button>
+        <button id="btnMeasure" class="shutter" disabled><i><svg><use href="#i-play" id="measureIcon"/></svg></i><span id="measureText">Meten</span></button>
+        <button id="btnCalibrate" class="round" disabled><svg><use href="#i-ruler"/></svg><span>Kalibreer</span></button>
+      </div>
+     </div>
       <aside class="meter">
         <div class="gauge">
           <div class="readout">
@@ -116,15 +137,6 @@
       <button id="btnEndTraining" class="ghost">Stoppen</button>
     </div>
 
-    <nav class="dock" aria-label="Bediening">
-      <button id="btnCamera"><svg><use href="#i-cam"/></svg><span>Camera</span></button>
-      <label class="btn" for="fileInput" tabindex="0" id="btnFile"><svg><use href="#i-film"/></svg><span>Video</span></label>
-      <input type="file" id="fileInput" accept="video/*" hidden>
-      <button id="btnDemo"><svg><use href="#i-demo"/></svg><span>Demo</span></button>
-      <button id="btnCalibrate" disabled><svg><use href="#i-ruler"/></svg><span>Kalibreer</span></button>
-      <button id="btnMeasure" class="go" disabled><svg><use href="#i-play" id="measureIcon"/></svg><span id="measureText">Meten</span></button>
-      <button id="btnReset" class="ghost" aria-label="Reset"><svg><use href="#i-reset"/></svg><span>Reset</span></button>
-    </nav>
 
     <section class="lists">
       <div class="panel">

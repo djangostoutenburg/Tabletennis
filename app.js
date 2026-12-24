@@ -356,6 +356,7 @@
     const blind = !!state.hideVideo && !!state.source && !state.calibrating;
     ui.stage.classList.toggle('blind', blind);
     ui.btnView.classList.toggle('hidden', !state.source);
+    document.querySelectorAll('.sources [data-src]').forEach(b => b.classList.toggle('on', b.dataset.src === state.source));
     ui.btnView.setAttribute('aria-pressed', String(!!state.hideVideo));
     ui.viewIcon.setAttribute('href', state.hideVideo ? '#i-eye' : '#i-eye-off');
     ui.viewText.textContent = state.hideVideo ? 'Beeld aan' : 'Beeld uit';
@@ -628,7 +629,7 @@
   }
 
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ZONE_COLOR = { kort: '#ffd23f', halflang: '#ffffff', lang: '#ff6b1a' };
+  const ZONE_COLOR = { kort: '#ffc53d', halflang: '#4c8dff', lang: '#ff6a1f' };
 
   function speak(text) {
     if (!ui.setSpeak.checked || !window.speechSynthesis || !text) return;
@@ -733,9 +734,9 @@
     // Zones per helft: lang (bij de achterlijn), halflang, kort (bij het net).
     const bands = [[0, 0.37, 'lang'], [0.37, 0.87, 'halflang'], [0.87, 1.37, 'kort'], [1.37, 1.87, 'kort'], [1.87, 2.37, 'halflang'], [2.37, 2.74, 'lang']];
     let svg = bands.map(([a, b, z]) =>
-      `<rect x="${X(a) + 1}" y="${T + 10}" width="${X(b) - X(a) - 2}" height="6" fill="${ZONE_COLOR[z]}" opacity=".55"/>` +
+      `<rect x="${X(a) + 3}" y="${T + 12}" width="${X(b) - X(a) - 6}" height="8" rx="4" fill="${ZONE_COLOR[z]}" opacity=".7"/>` +
       `<text x="${(X(a) + X(b)) / 2}" y="${T + 56}" text-anchor="middle">${z === 'halflang' ? 'half' : z}</text>`).join('');
-    svg += `<rect x="${X(0)}" y="${T - 2}" width="${X(L) - X(0)}" height="6" fill="#ffffff"/>` +
+    svg += `<rect x="${X(0)}" y="${T - 4}" width="${X(L) - X(0)}" height="10" rx="3" fill="#2d63e6"/><rect x="${X(0)}" y="${T - 4}" width="${X(L) - X(0)}" height="2.5" fill="#ffffff" opacity=".8"/>` +
       `<rect x="${X(L / 2) - 2}" y="${Y(NET_HEIGHT_M)}" width="4" height="${T - Y(NET_HEIGHT_M)}" fill="#ffffff"/>` +
       `<line x1="${X(L / 2) - 26}" x2="${X(L / 2) + 26}" y1="${Y(NET_HEIGHT_M)}" y2="${Y(NET_HEIGHT_M)}" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 5"/>`;
     // p1 is het eerst aangetikte uiteinde; staat dat rechts in beeld, dan spiegelen.
@@ -745,7 +746,7 @@
       const lastOne = s === last;
       s.metrics.bounces.forEach(b => {
         if (!b.onTable) return;
-        svg += `<circle cx="${sx(b.s)}" cy="${T - 6}" r="${lastOne ? 10 : 6}" fill="${ZONE_COLOR[b.zone]}" opacity="${lastOne ? 1 : 0.3 + 0.5 * i / shots.length}"${lastOne ? ' stroke="#0d2c70" stroke-width="4"' : ''}/>`;
+        svg += `<circle cx="${sx(b.s)}" cy="${T - 6}" r="${lastOne ? 10 : 6}" fill="${ZONE_COLOR[b.zone]}" opacity="${lastOne ? 1 : 0.3 + 0.5 * i / shots.length}"${lastOne ? ' stroke="#ffffff" stroke-width="4"' : ''}/>`;
       });
     });
     if (last && last.metrics.path) {
@@ -776,6 +777,8 @@
 
   /* ---------- Trainingen ---------- */
 
+  const MODE_ICON = { free: 'i-play', serve: 'i-serve', target: 'i-target', speedtest: 'i-bolt', game: 'i-star' };
+
   function renderModes() {
     const side = ui.sideSeg.dataset.side || 'links';
     ui.sideSeg.querySelectorAll('button').forEach(b => {
@@ -784,7 +787,8 @@
     });
     const best = bestScores(currentPlayer().id);
     ui.modeList.innerHTML = Object.entries(MODES).map(([key, m]) => `
-      <article class="mode">
+      <article class="mode m-${key}">
+        <span class="mode-icon"><svg><use href="#${MODE_ICON[key]}"/></svg></span>
         <h3>${esc(m.title)}</h3>
         <p>${esc(m.blurb)}</p>
         ${key === 'target' ? `<div class="seg small" data-zone-seg>${ZONES.map(z =>
