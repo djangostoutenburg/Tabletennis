@@ -1145,6 +1145,15 @@
     if (b) { state.board = b.dataset.board; renderDashboard(); }
   });
 
+  // Inzoomen blokkeren: knijpen (iOS Safari negeert user-scalable=no), Ctrl+scroll en Ctrl +/-.
+  const noZoom = e => e.preventDefault();
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(t => document.addEventListener(t, noZoom, { passive: false }));
+  document.addEventListener('touchmove', e => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  document.addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) e.preventDefault(); }, { passive: false });
+  document.addEventListener('keydown', e => {
+    if ((e.ctrlKey || e.metaKey) && ['+', '=', '-', '_', '0'].includes(e.key)) e.preventDefault();
+  });
+
   loadSettings();
   setGauge(0, 0);
   renderShots();
