@@ -33,6 +33,8 @@ De app toont de actuele snelheid, de piek per slag, je hoogste en gemiddelde sne
 4. **Sporen volgen** – alle kandidaten worden tegelijk gevolgd. Alleen een spoor dat zich als vliegende bal gedraagt (snel, één richting, rechtlijnig, ≥ 15 cm) telt als bal.
 5. **Snelheid** – afstand × kalibratie ÷ tijd tussen frames. De tijd komt van het videoframe zelf (`requestVideoFrameCallback`), niet van de klok. Een slag eindigt bij een richtingwissel, een ander spoor of als de bal verdwijnt.
 
+Telefoon draaien mag tijdens het meten: de app past zich aan liggend, staand en ondersteboven aan. Per stand wordt een eigen kalibratie bewaard; draai je terug, dan komt de oude vanzelf terug. Is er voor een stand nog geen kalibratie, dan vraagt de app om opnieuw op de tafeluiteinden te tikken. Stopt het systeem de camera (bijv. na app wisselen), dan start hij vanzelf opnieuw.
+
 Extra's voor echt gebruik: het scherm blijft aan tijdens het meten (Wake Lock), je kunt de snelheid laten **uitspreken** na elke slag, kiezen welke camera (lens) je gebruikt, en bij video's verlaagt de app automatisch de afspeelsnelheid als er frames wegvallen.
 
 **Beperking:** de meting is 2D. Ballen die naar de camera toe of van de camera af bewegen, worden te laag gemeten. Daarom is een camera aan de zijkant (loodrecht op de tafel) belangrijk. Bij 30 fps zie je een bal van 75+ km/u maar 3–4 frames; 60 fps of slow-motion is nauwkeuriger.
@@ -68,6 +70,7 @@ python3 tests/make_video.py /tmp/test.webm # synthetische testvideo maken
 node tests/e2e.js /tmp/test.webm           # app in Chromium laten meten
 python3 tests/make_realistic.py /tmp/r.webm 30 oranje  # realistische testvideo (+ r.json met echte snelheden)
 node tests/e2e_real.js /tmp/r.webm         # meten en vergelijken (fout ≤ 10%)
+node tests/e2e_rotate.js                   # telefoon draaien tijdens het meten (nagebootste camera)
 ```
 
 ## Bestanden

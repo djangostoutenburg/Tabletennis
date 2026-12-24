@@ -78,7 +78,7 @@
     if (state.source === 'file' && ui.setPlayback.value !== 'auto') video.playbackRate = Number(ui.setPlayback.value);
     if (state.calibration && state.source !== 'demo') {
       state.calibration.distanceCm = Number(ui.setDistance.value) || state.calibration.distanceCm;
-      store.set(CALIB_KEY, state.calibration);
+      saveCalibration();
     }
     updateCalibInfo();
   }
@@ -122,6 +122,9 @@
       video.srcObject = stream;
       await video.play();
       const track = stream.getVideoTracks()[0];
+      track.addEventListener('ended', () => {
+        if (state.stream === stream && document.visibilityState === 'visible') setTimeout(resumeCamera, 500);
+      });
       const fps = track.getSettings().frameRate;
       onSourceReady('Camera' + (fps ? ` · ${Math.round(fps)} fps` : ''));
       listCameras(track.getSettings().deviceId);
@@ -238,20 +241,113 @@
     state.trail = [];
   }
 
+  /*
+   * Kalibratie hoort bij één stand van de telefoon: na draaien staat de tafel
+   * ergens anders in beeld. We bewaren daarom per beeldformaat én stand een
+   * eigen kalibratie, zodat terugdraaien de oude meteen terugzet.
+   */
+  function orientationName() {
+    const o = screen.orientation && screen.orientation.type;
+    if (o) return o;                                   // bijv. landscape-primary
+    const a = typeof window.orientation === 'number' ? window.orientation : 0; // oud iOS
+    return a === 90 ? 'landscape-primary' : a === -90 ? 'landscape-secondary' : a === 180 ? 'portrait-secondary' : 'portrait-primary';
+  }
+
+  /*
+   * Liggend of staand volgt al uit het beeldformaat (1280×720 vs 720×1280).
+   * De schermstand gebruiken we alleen om te zien of de telefoon
+   * ondersteboven ligt (180° gedraaid): dan staat de tafel gespiegeld in beeld.
+   */
+  function calibKey() {
+    const dims = `${video.videoWidth}x${video.videoHeight}`;
+    if (state.source !== 'camera') return `${dims}|video`;
+    return `${dims}|${/secondary/.test(orientationName()) ? 'omgedraaid' : 'normaal'}`;
+  }
+
+  function loadCalibrations() {
+    const c = store.get(CALIB_KEY);
+    if (!c) return {};
+    if (c.p1) return { [`${c.videoW}x${c.videoH}|oud`]: c }; // oude opslag (één kalibratie)
+    return c;
+  }
+
+  function findCalibration() {
+    const all = loadCalibrations();
+    const c = all[calibKey()] || all[`${video.videoWidth}x${video.videoHeight}|oud`];
+    return c && c.videoW === video.videoWidth && c.videoH === video.videoHeight ? c : null;
+  }
+
+  function saveCalibration() {
+    if (!state.calibration || state.source === 'demo') return;
+    const all = loadCalibrations();
+    all[calibKey()] = state.calibration;
+    store.set(CALIB_KEY, all);
+  }
+
+  /* Beeldformaat instellen; opnieuw na draaien van de telefoon. */
+  function configureGeometry() {
+    const w = video.videoWidth, h = video.videoHeight;
+    if (!w || !h) return false;
+    proc.width = PROC_WIDTH;
+    proc.height = Math.round(PROC_WIDTH * h / w);
+    ui.stage.style.setProperty('--ar', `${w} / ${h}`);
+    ui.stage.classList.toggle('tall', h > w);
+    state.dims = `${w}x${h}`;
+    state.geometry = state.dims + '|' + (state.source === 'camera' ? calibKey() : '');
+    return true;
+  }
+
+  let geoTimer = 0;
+  function onGeometryChange() {
+    clearTimeout(geoTimer);
+    // Even wachten: tijdens het draaien komen er meerdere events en formaten.
+    geoTimer = setTimeout(applyGeometryChange, 350);
+  }
+
+  function applyGeometryChange() {
+    geoTimer = 0;
+    if (!state.source) return;
+    if (state.source === 'camera' && video.paused) video.play().catch(() => {});
+    const before = state.geometry;
+    if (!configureGeometry() || state.geometry === before) { drawOverlay(); return; }
+
+    // Lopende slag afsluiten en alle beeldgeheugen wissen: het oude beeld past niet meer.
+    const shot = analyzer.flush();
+    if (shot) onShot(shot);
+    analyzer.last = null;
+    analyzer.velocity = null;
+    detector.reset();
+    tracker.reset();
+    state.trail = [];
+
+    if (state.source === 'demo') {
+      state.calibration = { ...DEMO_CALIB };
+    } else {
+      state.calibration = findCalibration();
+      if (state.calibration) {
+        toast('Telefoon gedraaid: kalibratie voor deze stand hersteld.', 2500);
+      } else {
+        toast('Telefoon gedraaid: tik opnieuw op beide tafeluiteinden.', 4000);
+        startCalibration();
+      }
+    }
+    updateCalibInfo();
+    drawOverlay();
+  }
+
   function onSourceReady(label) {
     ui.placeholder.classList.add('hidden');
     ui.status.textContent = label;
     ui.status.classList.add('live');
     ui.btnCalibrate.disabled = false;
-    proc.width = PROC_WIDTH;
-    proc.height = Math.round(PROC_WIDTH * video.videoHeight / video.videoWidth);
+    configureGeometry();
     detector.reset();
+    tracker.reset();
     state.clock = null;
     state.lastMedia = null;
     state.minDelta = Infinity;
     state.drops = [];
-    const c = store.get(CALIB_KEY);
-    state.calibration = c && c.videoW === video.videoWidth && c.videoH === video.videoHeight ? c : null;
+    state.calibration = findCalibration();
     updateCalibInfo();
     startLoop();
   }
@@ -279,7 +375,7 @@
     } else {
       const [p1, p2] = state.calibPoints;
       state.calibration = { p1, p2, distanceCm: Number(ui.setDistance.value) || 274, videoW: video.videoWidth, videoH: video.videoHeight };
-      store.set(CALIB_KEY, state.calibration);
+      saveCalibration();
       state.calibrating = false;
       ui.calibHint.classList.add('hidden');
       ui.btnCalibrate.classList.remove('on');
@@ -348,8 +444,24 @@
     } catch (e) { /* niet ondersteund of geweigerd */ }
   }
   document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible' && state.measuring) keepAwake(true);
+    if (document.visibilityState !== 'visible') return;
+    if (state.measuring) keepAwake(true);
+    resumeCamera();
   });
+
+  /* Camera weer op gang brengen als het systeem hem stopte (draaien, app wisselen, scherm uit). */
+  function resumeCamera() {
+    if (state.source !== 'camera' || !state.stream) return;
+    const track = state.stream.getVideoTracks()[0];
+    if (!track || track.readyState === 'ended') {
+      const wasMeasuring = state.measuring;
+      startCamera(ui.setCamera.value || undefined).then(() => {
+        if (wasMeasuring && !state.measuring && metersPerVideoPx()) toggleMeasure();
+      });
+    } else if (video.paused) {
+      video.play().catch(() => {});
+    }
+  }
 
   function resetSession() {
     if (state.measuring) toggleMeasure();
@@ -425,10 +537,16 @@
 
   function processFrame(t) {
     if (!video.videoWidth) return;
+    // Tijdens het draaien: frames met het nieuwe formaat niet met de oude
+    // instellingen analyseren.
+    if (state.dims !== `${video.videoWidth}x${video.videoHeight}`) {
+      if (!geoTimer) geoTimer = setTimeout(applyGeometryChange, 150);
+      return;
+    }
     if (state.lastFrameTime !== null && t === state.lastFrameTime) return;
     state.lastFrameTime = t;
 
-    if (state.measuring) {
+    if (state.measuring && metersPerVideoPx() && !state.calibrating) {
       const mpp = metersPerVideoPx();
       const scale = video.videoWidth / proc.width;
       pctx.drawImage(video, 0, 0, proc.width, proc.height);
@@ -660,6 +778,10 @@
   ui.btnMeasure.addEventListener('click', toggleMeasure);
   ui.btnReset.addEventListener('click', resetSession);
   overlay.addEventListener('pointerdown', onStageTap);
+  // Draaien van de telefoon: het videoformaat en/of de schermstand verandert.
+  video.addEventListener('resize', onGeometryChange);
+  if (screen.orientation) screen.orientation.addEventListener('change', onGeometryChange);
+  window.addEventListener('orientationchange', onGeometryChange);
   const resizeObs = new ResizeObserver(drawOverlay);
   resizeObs.observe(overlay);
 
@@ -672,5 +794,5 @@
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 
-  window.ttspeed = { state, detector, tracker, analyzer };
+  window.ttspeed = { state, detector, tracker, analyzer, proc };
 }

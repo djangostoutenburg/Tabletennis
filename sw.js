@@ -1,5 +1,5 @@
 // Eenvoudige service worker: netwerk eerst, cache als terugval (offline gebruik).
-const CACHE = 'ttspeed-v3';
+const CACHE = 'ttspeed-v4';
 const ASSETS = ['./', 'index.html', 'style.css', 'tracker.js', 'app.js', 'manifest.json', 'icon.svg'];
 
 self.addEventListener('install', e => {

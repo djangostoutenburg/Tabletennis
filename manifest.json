@@ -4,7 +4,7 @@
   "description": "Meet de balsnelheid van je tafeltennisslagen met je camera.",
   "start_url": "./",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#0f172a",
   "theme_color": "#0f172a",
   "lang": "nl",
