@@ -621,16 +621,14 @@
 
   function setGauge(v, peak) {
     const pct = x => Math.max(0, Math.min(100, x / GAUGE_MAX * 100));
-    ui.gaugeFill.setAttribute('stroke-dasharray', `${pct(v)} 100`);
-    ui.gaugeFill.classList.toggle('off', !(v > 0));
+    ui.gaugeFill.style.width = pct(v) + '%';
+    // Piekmarkering: een oranje streep op de balk.
     ui.gaugePeak.classList.toggle('off', !(peak > 0));
-    // Piekmarkering: een dun streepje op de ring.
-    const p = pct(peak);
-    ui.gaugePeak.setAttribute('stroke-dasharray', peak ? `0 ${Math.max(0, p - 0.8)} 1.6 100` : '0 100');
+    ui.gaugePeak.style.left = pct(peak) + '%';
   }
 
   const esc = v => String(v).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const ZONE_COLOR = { kort: '#ffd166', halflang: '#3a6cf0', lang: '#ff5a1f' };
+  const ZONE_COLOR = { kort: '#ffd23f', halflang: '#ffffff', lang: '#ff6b1a' };
 
   function speak(text) {
     if (!ui.setSpeak.checked || !window.speechSynthesis || !text) return;
@@ -735,10 +733,11 @@
     // Zones per helft: lang (bij de achterlijn), halflang, kort (bij het net).
     const bands = [[0, 0.37, 'lang'], [0.37, 0.87, 'halflang'], [0.87, 1.37, 'kort'], [1.37, 1.87, 'kort'], [1.87, 2.37, 'halflang'], [2.37, 2.74, 'lang']];
     let svg = bands.map(([a, b, z]) =>
-      `<rect x="${X(a) + 1}" y="${T + 8}" width="${X(b) - X(a) - 2}" height="14" rx="3" fill="${ZONE_COLOR[z]}" opacity=".35"/>` +
+      `<rect x="${X(a) + 1}" y="${T + 10}" width="${X(b) - X(a) - 2}" height="6" fill="${ZONE_COLOR[z]}" opacity=".55"/>` +
       `<text x="${(X(a) + X(b)) / 2}" y="${T + 56}" text-anchor="middle">${z === 'halflang' ? 'half' : z}</text>`).join('');
-    svg += `<rect x="${X(0)}" y="${T}" width="${X(L) - X(0)}" height="7" rx="2" fill="#2253d6"/>` +
-      `<rect x="${X(L / 2) - 2}" y="${Y(NET_HEIGHT_M)}" width="4" height="${T - Y(NET_HEIGHT_M)}" fill="#e8ecf5"/>`;
+    svg += `<rect x="${X(0)}" y="${T - 2}" width="${X(L) - X(0)}" height="6" fill="#ffffff"/>` +
+      `<rect x="${X(L / 2) - 2}" y="${Y(NET_HEIGHT_M)}" width="4" height="${T - Y(NET_HEIGHT_M)}" fill="#ffffff"/>` +
+      `<line x1="${X(L / 2) - 26}" x2="${X(L / 2) + 26}" y1="${Y(NET_HEIGHT_M)}" y2="${Y(NET_HEIGHT_M)}" stroke="#ffffff" stroke-width="3" stroke-dasharray="3 5"/>`;
     // p1 is het eerst aangetikte uiteinde; staat dat rechts in beeld, dan spiegelen.
     const flip = isTableFlipped();
     const sx = sv => X(flip ? L - sv : sv);
@@ -746,12 +745,12 @@
       const lastOne = s === last;
       s.metrics.bounces.forEach(b => {
         if (!b.onTable) return;
-        svg += `<circle cx="${sx(b.s)}" cy="${T - 6}" r="${lastOne ? 10 : 6}" fill="${ZONE_COLOR[b.zone]}" opacity="${lastOne ? 1 : 0.25 + 0.5 * i / shots.length}"${lastOne ? ' stroke="#fff" stroke-width="3"' : ''}/>`;
+        svg += `<circle cx="${sx(b.s)}" cy="${T - 6}" r="${lastOne ? 10 : 6}" fill="${ZONE_COLOR[b.zone]}" opacity="${lastOne ? 1 : 0.3 + 0.5 * i / shots.length}"${lastOne ? ' stroke="#0d2c70" stroke-width="4"' : ''}/>`;
       });
     });
     if (last && last.metrics.path) {
       const d = last.metrics.path.map((p, i) => `${i ? 'L' : 'M'}${sx(p.s).toFixed(1)},${Y(p.h).toFixed(1)}`).join('');
-      svg += `<path d="${d}" fill="none" stroke="#ff6a1f" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>`;
+      svg += `<path d="${d}" fill="none" stroke="#ff6b1a" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>`;
     }
     if (!shots.length) svg += `<text x="500" y="80" text-anchor="middle">Hier verschijnt waar je ballen stuiten</text>`;
     ui.placeSvg.innerHTML = svg;

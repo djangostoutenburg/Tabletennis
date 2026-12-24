@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
   <title>TT Speed</title>
-  <meta name="claude:search" content="TT Speed is een tafeltennis trainingsapp die met de camera of een video per slag de balsnelheid, het stuitpunt op de tafel en de hoogte boven het net meet. Je kiest trainingen zoals service-training, plaatsing, een snelheidstest en een doelsnelheid-spel, en bekijkt voortgang, records en een ranglijst per speler. Donkere sportapp met een snelheidsmeter-ring, tafelblauw en een oranje bal, met een ingebouwde demo.">
+  <meta name="claude:search" content="TT Speed is een tafeltennis trainingsapp die met de camera of een video per slag de balsnelheid, het stuitpunt op de tafel en de hoogte boven het net meet. Je kiest trainingen zoals service-training, plaatsing, een snelheidstest en een doelsnelheid-spel, en bekijkt voortgang, records en een ranglijst per speler. Ziet eruit als een tafeltennistafel: tafelblauw met witte belijning, een groot scorebord-cijfer en een oranje bal, met een ingebouwde demo.">
   <meta name="theme-color" content="#101216">
   <link rel="manifest" href="manifest.json">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&family=Barlow:wght@400;500;600;700&display=swap">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -30,9 +30,9 @@
   <header class="bar">
     <div class="brand">
       <svg viewBox="0 0 40 40" class="logo" aria-hidden="true">
-        <ellipse cx="17" cy="18" rx="11" ry="12" transform="rotate(-35 17 18)" fill="#2253d6"/>
-        <rect x="22" y="25" width="5" height="12" rx="2.5" transform="rotate(-35 24.5 31)" fill="#e8ecf5"/>
-        <circle cx="32" cy="8" r="4.5" fill="#ff5a1f"/>
+        <ellipse cx="17" cy="18" rx="11" ry="12" transform="rotate(-35 17 18)" fill="#e63946"/>
+        <rect x="22" y="25" width="5" height="12" rx="2.5" transform="rotate(-35 24.5 31)" fill="#f3d9a4"/>
+        <circle cx="32" cy="8" r="4.5" fill="#ff6b1a"/>
       </svg>
       <span>TT Speed</span>
     </div>
@@ -85,15 +85,12 @@
 
       <aside class="meter">
         <div class="gauge">
-          <svg viewBox="0 0 200 200" aria-hidden="true">
-            <path class="track" d="M40.6 159.4 A84 84 0 1 1 159.4 159.4" pathLength="100"/>
-            <path class="fill" id="gaugeFill" d="M40.6 159.4 A84 84 0 1 1 159.4 159.4" pathLength="100" stroke-dasharray="0 100"/>
-            <path class="peak" id="gaugePeak" d="M40.6 159.4 A84 84 0 1 1 159.4 159.4" pathLength="100" stroke-dasharray="0 100"/>
-          </svg>
           <div class="readout">
             <b id="hudSpeed">0</b>
             <span>km/u</span>
           </div>
+          <div class="speedbar" aria-hidden="true"><i id="gaugeFill"></i><b id="gaugePeak" class="off"></b></div>
+          <div class="scale" aria-hidden="true"><span>0</span><span>40</span><span>80</span><span>120 km/u</span></div>
         </div>
         <p class="label" id="hudLabel">Kies een bron om te beginnen</p>
         <div class="kpis">
